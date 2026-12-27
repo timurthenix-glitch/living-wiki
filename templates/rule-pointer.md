@@ -29,7 +29,7 @@
 - **Иммунитет указателей** и **инвертированный приоритет**: указатели никогда не удаляются; «Проект и стек»/«Решения» уезжают первыми, «Грабли» и «Открытые вопросы» остаются горячими, «О пользователе» только сливается.
 
 ## 5. Обучение, скилы и многоагентность
-- **Обучение на референсах**: дедупликация → IR/метрики (`scripts/presets/`) → честная матрица точности/метода (`templates/study-report.md`: `Tier 1/2/3`, `measured`/`visual/audio`/`transcript-only`/`unknown`) → анти-паттерны → компиляция в `memory/` + `skills/`.
+- **Обучение на референсах**: дедупликация → IR/метрики (`scripts/presets/`) → честная матрица точности/метода (`templates/study-report.md`: `Tier 1/2/3`, `measured`/`visual/audio`/`transcript-only`/`unknown`) → анти-паттерны → **отдельный `skills/<имя-формата>/SKILL.md`** для каждого нового стиля/автора/формата (с триггерами в `Use when ...`) + `memory/<тема>.md` + указатель в `MEMORY.md` (не сваливать в общий `MEMORY.md` и не смешивать с чужим скилом).
 - **Скилы**: frontmatter `name`, `description` (`Use when …`), `updated`, опц. `kind`, `status` (`active|superseded|archived`), `superseded_by`; 3-слойная `## Проверка` (авто-метрики + визуал/звук + регрессия из `## Грабли`). Индекс: `python scripts/living_wiki_cli.py skill-index`.
 - **Многоагентность**: `MEMORY.md.lock` (TTL 15с) или `memory/journal.log`; поиск по Markdown: `python scripts/living_wiki_cli.py search "<запрос>"`.
 

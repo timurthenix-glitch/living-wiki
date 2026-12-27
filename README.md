@@ -57,7 +57,7 @@ python scripts/living_wiki_cli.py check-json
 
 ## Версия
 
-Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.1.0** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы).
+Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.1.1** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы).
 
 Свежесть развёрнутой копии правил определяется `rules_hash` во frontmatter `AGENTS.md` (sha256 по `AGENTS.md` без строки `rules_hash`, CRLF→LF; совпадающий `rules_hash` дублируется в `skills/living-wiki/SKILL.md` и проверяется `check-version` / `doctor`). Автоматическая перезапись `AGENTS.md` запрещена; `MEMORY.md`, `memory/`, `PROJECT_RULES.md` и `skills/` при обновлении правил не трогаются.
 

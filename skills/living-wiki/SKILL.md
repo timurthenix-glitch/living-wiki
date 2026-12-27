@@ -1,7 +1,7 @@
 ---
 name: living-wiki
 description: Use when the user asks to set up, audit, or maintain an agent memory — persistent project memory plus reusable skill files in plain markdown (MEMORY.md with short declarative facts, memory/<topic>.md cold layer, PROJECT_RULES.md for domain rules, skills/<name>/SKILL.md for repeatable procedures and reference-study pipelines). Use for a personal wiki, second brain, living memory, self-improving agent memory, learning from a reference corpus, or "remember this across sessions". Does NOT produce documentation for a codebase or a team wiki.
-rules_hash: a80db681f6fe58c229641195c4c60c4adb4fa1b4de895acc33d9c944d69ca2a9
+rules_hash: 51547c24ba8b1c246b600b0bdd24a377995b52e86e16590c36574cc48785ec0e
 updated: 2026-12-27
 status: active
 kind: procedure
@@ -38,7 +38,10 @@ kind: procedure
    - точность переноса: `Tier 1` (exact 1:1), `Tier 2` (algorithmic 1:1), `Tier 3` (replica);
    - метод проверки: `measured`, `visual/audio`, `transcript-only`, `unknown` (не выдумывай то, что не проверялось).
 4. Запиши анти-паттерны и причины провалов прошлых итераций наравне с победами.
-5. Собери рабочий скил (`skills/<имя>/SKILL.md` + эталонный скрипт/конфиг).
+5. **Создавай отдельный скил сам (не жди просьбы «создай скил»)**, когда пользователь обучает новому самостоятельному стилю, автору, формату или движку:
+   - новый стиль/автор/формат → **новый `skills/<имя-формата>/SKILL.md`** (в `description: Use when ...` впиши название стиля/автора и ключевые триггеры, чтобы он сам подхватывался в новых чатах) + `memory/<тема>.md` (аудит/метрики) + 1 строка-указатель в `MEMORY.md` + эталонный скрипт/IR в `scripts/`;
+   - правка/уточнение существующего формата → обновляй существующий скил (не плоди дубль);
+   - разовый факт без процедуры → только `MEMORY.md` / `memory/`.
 
 ### 4. Скилы, их эволюция и жизненный цикл
 - Шаблон: `templates/skill.md`. Frontmatter: `name`, `description` (`Use when …`), `updated`, опционально `kind: procedure | registry`, `status: active | superseded | archived`, `superseded_by: <имя>`.
