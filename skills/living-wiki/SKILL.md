@@ -20,6 +20,7 @@ kind: procedure
 ## Шаги
 
 ### 1. Развёртывание и разделение правил
+- Для быстрой установки в новый проект запусти `python <repo>/scripts/install.py <target_dir>` (ставит `AGENTS.md`, чистый `MEMORY.md` из `templates/MEMORY.md`, `scripts/living_wiki_cli.py`, `templates/`, `skills/living-wiki/`, `skills/caveman/` и указатели IDE, не затирая существующую память/правила). Затем просканируй проект (README, конфиги, структура) и заполни `MEMORY.md` реальными фактами.
 - Если `MEMORY.md` нет — создай из `templates/MEMORY.md` (5 секций: «О пользователе», «Проект и стек», «Решения», «Грабли», «Открытые вопросы»). НЕ копируй рабочий `MEMORY.md` из корня репозитория living-wiki.
 - Если `AGENTS.md` уже есть — сверь `rules_hash` информационно (не перезаписывай автоматически!).
 - Доменные правила проекта пиши в `PROJECT_RULES.md`, НЕ в `AGENTS.md`, чтобы не ломать `rules_hash` и не упереться в лимит контекста (~24 КБ).

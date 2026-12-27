@@ -1107,6 +1107,37 @@ class TestCavemanAndProgressiveSearch(unittest.TestCase):
             cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("", "", "", fail=True))
             self.assertEqual(len(calls), 0)
 
+    def test_turnkey_installer_fresh_and_idempotent(self):
+        """scripts/install.py installs full lean setup cleanly and preserves existing MEMORY.md and AGENTS.md."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lw_install", str(ROOT / "scripts" / "install.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory(prefix="новый_проект_") as tmp:
+            target = Path(tmp)
+            (target / ".cursor").mkdir()
+            rc = mod.install_into(target, ide="auto", force_rules=False, skip_doctor=False)
+            self.assertEqual(rc, 0)
+            self.assertTrue((target / "AGENTS.md").is_file())
+            self.assertTrue((target / "MEMORY.md").is_file())
+            self.assertTrue((target / "scripts" / "living_wiki_cli.py").is_file())
+            self.assertTrue((target / "skills" / "caveman" / "SKILL.md").is_file())
+            self.assertTrue((target / "skills" / "caveman" / "upstream.json").is_file())
+            self.assertTrue((target / "skills" / "living-wiki" / "SKILL.md").is_file())
+            self.assertTrue((target / ".cursor" / "rules" / "living-wiki.md").is_file())
+            # Must use clean template MEMORY.md, NOT repo's ALMF MEMORY.md
+            mem_txt = (target / "MEMORY.md").read_text(encoding="utf-8")
+            self.assertNotIn("ALMF", mem_txt)
+
+            # Re-run must preserve user MEMORY.md and AGENTS.md
+            custom_mem = mem_txt + "- Уникальный факт проекта.\n"
+            (target / "MEMORY.md").write_text(custom_mem, encoding="utf-8")
+            (target / "AGENTS.md").write_text("---\nbootstrap_version: v2\n---\nCustom\n", encoding="utf-8")
+            mod.install_into(target, ide="auto", force_rules=False, skip_doctor=True)
+            self.assertEqual((target / "MEMORY.md").read_text(encoding="utf-8"), custom_mem)
+            self.assertIn("Custom", (target / "AGENTS.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

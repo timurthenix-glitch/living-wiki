@@ -4,6 +4,17 @@
 
 > **In English:** a Claude Code plugin (also usable standalone with any file-reading agent) that gives an agent durable project memory — a flat `MEMORY.md` of short declarative facts, `memory/<topic>.md` cold storage, separate `PROJECT_RULES.md` for domain rules, `skills/<name>/SKILL.md` for repeatable procedures and registries, a structured Study→IR→Skill reference-learning pipeline, and a stdlib Python CLI (`doctor`, `skill-index`, `search`, `check-size`).
 
+## Для AI-агента (если пользователь прислал только ссылку)
+
+Если пользователь написал `https://github.com/timurthenix-glitch/living-wiki - поставь в проект и оформи память`:
+
+1. Клонируй репозиторий во временную папку (`git clone --depth 1 https://github.com/timurthenix-glitch/living-wiki.git <tmp>`).
+2. Запусти установщик на корень проекта: `python <tmp>/scripts/install.py <корень_проекта>` (добавит `AGENTS.md`, чистый `MEMORY.md` из `templates/MEMORY.md`, `scripts/living_wiki_cli.py`, `templates/`, `skills/living-wiki/`, `skills/caveman/` и нужные указатели IDE; **не** затрёт существующие `MEMORY.md` и `AGENTS.md`), затем удали `<tmp>`.
+3. Просканируй сам проект (README, конфиги, стек, структуру, существующие инструкции) и **оформи `MEMORY.md`** реальными проверенными фактами (а доменные регламенты — в `PROJECT_RULES.md`, без раздувания `AGENTS.md`).
+4. Прогони `python scripts/living_wiki_cli.py doctor` и добейся `0 error(s)`.
+
+*(Если агент работает в Claude Code, можно просто выполнить команды плагина ниже и сразу оформить `MEMORY.md`.)*
+
 ## Что создаётся в проекте
 
 ```
@@ -59,7 +70,7 @@ python scripts/living_wiki_cli.py check-json
 
 ## Версия
 
-Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.2.0** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы). Встроен скил `skills/caveman/` (`JuliusBrussee/caveman`, Apache-2.0, `upstream.json`).
+Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.2.1** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы). Встроен скил `skills/caveman/` (`JuliusBrussee/caveman`, Apache-2.0, `upstream.json`).
 
 Свежесть развёрнутой копии правил определяется `rules_hash` во frontmatter `AGENTS.md` (sha256 по `AGENTS.md` без строки `rules_hash`, CRLF→LF; совпадающий `rules_hash` дублируется в `skills/living-wiki/SKILL.md` и проверяется `check-version` / `doctor`). Автоматическая перезапись `AGENTS.md` запрещена; `MEMORY.md`, `memory/`, `PROJECT_RULES.md` и `skills/` при обновлении правил не трогаются.
 
