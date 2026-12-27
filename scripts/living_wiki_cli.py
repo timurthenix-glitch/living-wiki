@@ -10,7 +10,9 @@ Usage:
     python scripts/living_wiki_cli.py check-size [FILE] [--profile compact|standard|expanded]
     python scripts/living_wiki_cli.py doctor [--dir PATH] [--profile compact|standard|expanded] [--strict] [--json]
     python scripts/living_wiki_cli.py skill-index [--dir PATH] [--all] [--json]
-    python scripts/living_wiki_cli.py search QUERY [--dir PATH] [--limit N] [--all] [--json]
+    python scripts/living_wiki_cli.py search QUERY [--dir PATH] [--type TYPE] [--compact] [--limit N] [--all] [--json]
+    python scripts/living_wiki_cli.py slice FILE LINE [--context N] [--dir PATH] [--json]
+    python scripts/living_wiki_cli.py check-upstream [--dir PATH] [--skill NAME] [--interval-days N] [--update] [--quiet] [--force] [--json]
     python scripts/living_wiki_cli.py lock {acquire|release|status} [--agent AGENT] [--ttl SECONDS] [--timeout SECONDS]
     python scripts/living_wiki_cli.py journal {append|consolidate|status} [--agent AGENT] [--section SECTION] [FACT]
     python scripts/living_wiki_cli.py pack [INPUT] [-o OUTPUT] [--mode {auto,trace,arch,code}]
@@ -29,6 +31,8 @@ import uuid
 import hashlib
 import shutil
 import argparse
+import urllib.request
+import urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -120,7 +124,7 @@ def _compute_agents_hash(agents_file: Path):
 
 
 def _parse_frontmatter(text: str):
-    """Parse flat YAML frontmatter without external dependencies."""
+    """Parse flat YAML frontmatter (including '>' and '|' block scalars) without external dependencies."""
     norm = text.replace("\r\n", "\n").replace("\r", "\n")
     if not norm.startswith("---\n"):
         return {}, norm
@@ -133,18 +137,37 @@ def _parse_frontmatter(text: str):
     fm_block = norm[4:end_idx]
     body = after[1:] if after.startswith("\n") else after
     meta = {}
-    for line in fm_block.splitlines():
+    fm_lines = fm_block.splitlines()
+    i = 0
+    while i < len(fm_lines):
+        line = fm_lines[i]
         stripped = line.strip()
         if not stripped or stripped.startswith("#") or ":" not in stripped:
+            i += 1
             continue
         key, val = stripped.split(":", 1)
         key = key.strip()
         val = val.strip()
+        if val in (">", "|", ">-", "|-"):
+            fold = val.startswith(">")
+            block = []
+            i += 1
+            while i < len(fm_lines):
+                nxt = fm_lines[i]
+                if nxt.startswith((" ", "\t")) or not nxt.strip():
+                    block.append(nxt.strip())
+                    i += 1
+                else:
+                    break
+            sep = " " if fold else "\n"
+            meta[key] = sep.join(p for p in block if p).strip()
+            continue
         if val and val[0] not in ("'", '"'):
             val = re.split(r"\s+#", val, maxsplit=1)[0].strip()
         if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
             val = val[1:-1]
         meta[key] = val
+        i += 1
     return meta, body
 
 
@@ -197,6 +220,8 @@ def _collect_skill_records(project_dir: Path):
             "status": (meta.get("status", "") or "active").lower(),
             "superseded_by": meta.get("superseded_by", ""),
             "rules_hash": meta.get("rules_hash", ""),
+            "vendored": (entry / "upstream.json").is_file(),
+            "upstream_file": entry / "upstream.json",
         })
     return records
 
@@ -585,9 +610,9 @@ def cmd_doctor(args):
             add("error", "SKILL_NO_NAME", rel, "Missing 'name' in SKILL.md frontmatter.")
         if not sk["description"]:
             add("error", "SKILL_NO_DESC", rel, "Missing 'description' in SKILL.md frontmatter.")
-        elif "use when" not in sk["description"].lower():
+        elif not sk["vendored"] and "use when" not in sk["description"].lower():
             add("warning", "SKILL_TRIGGER_MISSING", rel, "Description should include a 'Use when ...' trigger.")
-        if not sk["updated"]:
+        if not sk["updated"] and not sk["vendored"]:
             add("warning", "SKILL_NO_UPDATED", rel, "Missing 'updated' date in SKILL.md frontmatter.")
 
         if sk["kind"] not in VALID_SKILL_KINDS:
@@ -615,14 +640,23 @@ def cmd_doctor(args):
             active_count += 1
             if sk["line_count"] > SKILL_WARN_LINES:
                 add("warning", "SKILL_TOO_LONG", rel, f"{sk['line_count']} lines (> {SKILL_WARN_LINES}): move details into details.md.")
-            body = sk["body"]
-            if sk["kind"] == "procedure":
-                req_sections = ["Когда применять", "Шаги", "Грабли", "Проверка"]
-            else:
-                req_sections = ["Когда применять", "Правила"]
-            for sec in req_sections:
-                if not re.search(rf"^##\s+{re.escape(sec)}\b", body, re.M):
-                    add("warning", "SKILL_SECTION_MISSING", rel, f"Missing recommended section '## {sec}' for kind={sk['kind']}.")
+            if not sk["vendored"]:
+                body = sk["body"]
+                if sk["kind"] == "procedure":
+                    req_sections = ["Когда применять", "Шаги", "Грабли", "Проверка"]
+                else:
+                    req_sections = ["Когда применять", "Правила"]
+                for sec in req_sections:
+                    if not re.search(rf"^##\s+{re.escape(sec)}\b", body, re.M):
+                        add("warning", "SKILL_SECTION_MISSING", rel, f"Missing recommended section '## {sec}' for kind={sk['kind']}.")
+        if sk["vendored"]:
+            try:
+                u_data = json.loads(sk["upstream_file"].read_text(encoding="utf-8"))
+                for req_key in ("repo", "path", "commit_sha"):
+                    if not u_data.get(req_key):
+                        add("error", "UPSTREAM_INVALID", f"skills/{sk['dir_name']}/upstream.json", f"Missing required field '{req_key}'.")
+            except Exception as err:
+                add("error", "UPSTREAM_INVALID", f"skills/{sk['dir_name']}/upstream.json", f"Invalid JSON: {err}")
 
     if active_count > SKILL_INDEX_HINT_COUNT:
         add("info", "SKILL_INDEX_HINT", "skills/", f"{active_count} active skills found (> {SKILL_INDEX_HINT_COUNT}); use 'living_wiki_cli.py skill-index' for a compact view.")
@@ -703,6 +737,8 @@ def cmd_search(args):
     query = (args.query or "").strip()
     limit = max(1, int(getattr(args, "limit", 10) or 10))
     include_all = bool(getattr(args, "all", False))
+    compact = bool(getattr(args, "compact", False))
+    kind_filter = (getattr(args, "type", "all") or "all").lower()
     as_json = bool(getattr(args, "json", False))
 
     if not project_dir.is_dir():
@@ -718,17 +754,23 @@ def cmd_search(args):
         tokens = [q_lower]
 
     targets = []
-    for top in ("MEMORY.md", "PROJECT_RULES.md"):
-        p = project_dir / top
+    if kind_filter in ("all", "memory", "pitfall", "decision"):
+        p = project_dir / "MEMORY.md"
         if p.is_file():
-            targets.append((top, p, 1.25 if top == "MEMORY.md" else 1.15))
-    memory_dir = project_dir / "memory"
-    if memory_dir.is_dir():
-        for p in sorted(memory_dir.glob("*.md"), key=lambda x: x.name.lower()):
-            targets.append((f"memory/{p.name}", p, 1.0))
-    for sk in _collect_skill_records(project_dir):
-        if include_all or sk["status"] == "active":
-            targets.append((sk["rel_path"], sk["path"], 1.05))
+            targets.append(("MEMORY.md", p, 1.25))
+    if kind_filter in ("all", "rules", "decision"):
+        p = project_dir / "PROJECT_RULES.md"
+        if p.is_file():
+            targets.append(("PROJECT_RULES.md", p, 1.15))
+    if kind_filter in ("all", "topic", "pitfall", "decision"):
+        memory_dir = project_dir / "memory"
+        if memory_dir.is_dir():
+            for p in sorted(memory_dir.glob("*.md"), key=lambda x: x.name.lower()):
+                targets.append((f"memory/{p.name}", p, 1.0))
+    if kind_filter in ("all", "skill", "pitfall", "decision"):
+        for sk in _collect_skill_records(project_dir):
+            if include_all or sk["status"] == "active":
+                targets.append((sk["rel_path"], sk["path"], 1.05))
 
     hits = []
     for rel, path, boost in targets:
@@ -743,8 +785,12 @@ def cmd_search(args):
                 continue
             if stripped.startswith("#"):
                 section = stripped.lstrip("#").strip()
-            l_lower = stripped.lower()
             sec_lower = section.lower()
+            if kind_filter == "pitfall" and not re.search(r"грабл|pitfall|bug|ловуш|ошибк|анти-паттерн|провал", sec_lower):
+                continue
+            if kind_filter == "decision" and not re.search(r"решен|decision|правил|архитектур|rules", sec_lower):
+                continue
+            l_lower = stripped.lower()
             score = 0.0
             if q_lower in l_lower:
                 score += 4.0
@@ -774,7 +820,11 @@ def cmd_search(args):
     top_hits = hits[:limit]
 
     if as_json:
-        print(json.dumps(top_hits, ensure_ascii=False, indent=2))
+        out = (
+            [{"path": h["path"], "line": h["line"], "section": h["section"], "score": h["score"]} for h in top_hits]
+            if compact else top_hits
+        )
+        print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
 
     if not top_hits:
@@ -782,11 +832,245 @@ def cmd_search(args):
         return 0
 
     for h in top_hits:
+        sec_info = f" [{h['section']}]" if h["section"] else ""
+        if compact:
+            print(f"{h['path']}:{h['line']} ({h['score']:.2f}){sec_info}")
+            continue
         snippet = h["text"]
         if len(snippet) > 180:
             snippet = snippet[:177] + "..."
-        sec_info = f" [{h['section']}]" if h["section"] else ""
         print(f"{h['path']}:{h['line']} ({h['score']:.2f}){sec_info}: {snippet}")
+    return 0
+
+
+def cmd_slice(args):
+    """Show lines around a search hit (progressive disclosure without loading whole files)."""
+    project_dir = Path(getattr(args, "dir", None) or Path.cwd()).resolve()
+    rel_file = args.file
+    target_line = max(1, int(args.line))
+    context = max(0, int(getattr(args, "context", 5) if getattr(args, "context", None) is not None else 5))
+    as_json = bool(getattr(args, "json", False))
+
+    if not project_dir.is_dir():
+        print(f"::error::Directory does not exist: {project_dir}", file=sys.stderr)
+        return 1
+
+    candidate = (project_dir / rel_file).resolve()
+    try:
+        candidate.relative_to(project_dir)
+    except ValueError:
+        print(f"::error::Path escapes project directory: {rel_file}", file=sys.stderr)
+        return 1
+
+    if not candidate.is_file():
+        print(f"::error::File not found: {rel_file}", file=sys.stderr)
+        return 1
+
+    lines = candidate.read_text(encoding="utf-8", errors="replace").replace("\r", "").splitlines()
+    start = max(1, target_line - context)
+    end = min(len(lines), target_line + context)
+    rel_norm = candidate.relative_to(project_dir).as_posix()
+
+    rows = [{"line": idx, "target": idx == target_line, "text": lines[idx - 1]} for idx in range(start, end + 1)]
+    if as_json:
+        print(json.dumps({"path": rel_norm, "line": target_line, "start": start, "end": end, "lines": rows}, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"=== {rel_norm}:{start}-{end} ===")
+    for r in rows:
+        marker = ">" if r["target"] else " "
+        print(f"{marker} {r['line']:>4}: {r['text']}")
+    return 0
+
+
+def _default_http_get_text(url: str, timeout: float = 4.0) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "living-wiki-cli/2.2"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8")
+
+
+def _validate_upstream_skill_md(content: str, expected_name: str):
+    norm = content.replace("\r\n", "\n").replace("\r", "\n")
+    size = len(norm.encode("utf-8"))
+    if size < 150 or size > 100000:
+        return False, f"unexpected size ({size} bytes)"
+    meta, _ = _parse_frontmatter(norm)
+    if not meta.get("name"):
+        return False, "missing 'name' in YAML frontmatter"
+    if expected_name and meta.get("name") != expected_name:
+        return False, f"frontmatter name '{meta.get('name')}' != '{expected_name}'"
+    return True, ""
+
+
+def cmd_check_upstream(args, _fetch_fn=None):
+    """Weekly, offline-safe upstream version check (and optional pinned update) for vendored skills."""
+    if getattr(args, "dir", None):
+        project_dir = Path(args.dir).resolve()
+    elif (Path.cwd() / "skills").is_dir():
+        project_dir = Path.cwd().resolve()
+    else:
+        project_dir = ROOT.resolve()
+
+    skills_dir = project_dir / "skills"
+    if not skills_dir.is_dir():
+        if not getattr(args, "quiet", False):
+            print("No skills/ directory found.")
+        return 0
+
+    only_skill = getattr(args, "skill", None)
+    do_update = bool(getattr(args, "update", False))
+    quiet = bool(getattr(args, "quiet", False))
+    force = bool(getattr(args, "force", False))
+    as_json = bool(getattr(args, "json", False))
+    override_days = getattr(args, "interval_days", None)
+    fetch = _fetch_fn or _default_http_get_text
+
+    cache_path = project_dir / ".cache" / "living-wiki-upstream.json"
+    cache = {}
+    if cache_path.is_file():
+        try:
+            cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            cache = {}
+
+    now = time.time()
+    results = []
+    cache_dirty = False
+    retry_backoff = 6 * 3600  # avoid hammering network when offline
+
+    for entry in sorted(skills_dir.iterdir(), key=lambda p: p.name.lower()):
+        if not entry.is_dir():
+            continue
+        if only_skill and entry.name != only_skill:
+            continue
+        up_file = entry / "upstream.json"
+        if not up_file.is_file():
+            continue
+        try:
+            meta = json.loads(up_file.read_text(encoding="utf-8"))
+        except Exception as err:
+            results.append({"skill": entry.name, "status": "error", "message": f"invalid upstream.json: {err}"})
+            continue
+
+        repo = meta.get("repo", "").strip()
+        rel_path = meta.get("path", "").strip()
+        local_sha = meta.get("commit_sha", "").strip()
+        local_tag = meta.get("tag", "").strip()
+        interval_days = float(override_days if override_days is not None else meta.get("interval_days", 7))
+        key = f"{entry.name}:{repo}:{rel_path}"
+        state = cache.get(key, {})
+
+        if not repo or not rel_path or not local_sha:
+            results.append({"skill": entry.name, "status": "error", "message": "upstream.json missing repo/path/commit_sha"})
+            continue
+
+        last_checked = float(state.get("last_checked", 0) or 0)
+        last_error_at = float(state.get("last_error_at", 0) or 0)
+        if not force:
+            if last_checked and (now - last_checked) < interval_days * 86400:
+                results.append({"skill": entry.name, "status": "cached", "local_sha": local_sha[:7], "tag": local_tag})
+                continue
+            if last_error_at and (now - last_error_at) < retry_backoff:
+                results.append({"skill": entry.name, "status": "backoff", "local_sha": local_sha[:7], "tag": local_tag})
+                continue
+
+        try:
+            commits_url = f"https://api.github.com/repos/{repo}/commits?path={rel_path}&per_page=1"
+            commits = json.loads(fetch(commits_url))
+            if not commits or not isinstance(commits, list) or not commits[0].get("sha"):
+                raise ValueError("empty commits response")
+            remote_sha = commits[0]["sha"].strip()
+            remote_date = (commits[0].get("commit", {}).get("committer", {}).get("date") or "")[:10]
+            remote_tag = local_tag
+            try:
+                tags_url = f"https://api.github.com/repos/{repo}/tags?per_page=1"
+                tags = json.loads(fetch(tags_url))
+                if tags and isinstance(tags, list) and tags[0].get("name"):
+                    remote_tag = tags[0]["name"].strip()
+            except Exception:
+                pass
+        except Exception as err:
+            cache[key] = {"last_checked": last_checked, "last_error_at": now, "last_error": str(err)}
+            cache_dirty = True
+            results.append({"skill": entry.name, "status": "offline", "message": str(err), "local_sha": local_sha[:7]})
+            continue
+
+        if remote_sha == local_sha:
+            cache[key] = {"last_checked": now, "remote_sha": remote_sha, "remote_tag": remote_tag}
+            cache_dirty = True
+            results.append({"skill": entry.name, "status": "up_to_date", "local_sha": local_sha[:7], "tag": remote_tag})
+            continue
+
+        if do_update:
+            try:
+                raw_url = f"https://raw.githubusercontent.com/{repo}/{remote_sha}/{rel_path}"
+                new_content = fetch(raw_url).replace("\r\n", "\n")
+                ok, reason = _validate_upstream_skill_md(new_content, entry.name)
+                if not ok:
+                    raise ValueError(f"validation failed: {reason}")
+                skill_file = entry / "SKILL.md"
+                tmp_skill = entry / "SKILL.md.tmp"
+                tmp_skill.write_text(new_content, encoding="utf-8", newline="\n")
+                tmp_skill.replace(skill_file)
+
+                meta["commit_sha"] = remote_sha
+                meta["tag"] = remote_tag
+                if remote_date:
+                    meta["updated_at"] = remote_date
+                tmp_up = entry / "upstream.json.tmp"
+                tmp_up.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+                tmp_up.replace(up_file)
+
+                cache[key] = {"last_checked": now, "remote_sha": remote_sha, "remote_tag": remote_tag}
+                cache_dirty = True
+                results.append({
+                    "skill": entry.name,
+                    "status": "updated",
+                    "old_sha": local_sha[:7],
+                    "new_sha": remote_sha[:7],
+                    "tag": remote_tag,
+                })
+            except Exception as err:
+                cache[key] = {"last_checked": last_checked, "last_error_at": now, "last_error": str(err)}
+                cache_dirty = True
+                results.append({"skill": entry.name, "status": "error", "message": f"update failed: {err}"})
+        else:
+            cache[key] = {"last_checked": now, "remote_sha": remote_sha, "remote_tag": remote_tag, "available": True}
+            cache_dirty = True
+            results.append({
+                "skill": entry.name,
+                "status": "update_available",
+                "old_sha": local_sha[:7],
+                "new_sha": remote_sha[:7],
+                "tag": remote_tag,
+            })
+
+    if cache_dirty:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_c = cache_path.with_suffix(".tmp")
+            tmp_c.write_text(json.dumps(cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+            tmp_c.replace(cache_path)
+        except Exception:
+            pass
+
+    if as_json:
+        print(json.dumps({"dir": str(project_dir), "results": results}, ensure_ascii=False, indent=2))
+        return 0
+
+    for r in results:
+        st = r["status"]
+        if st == "updated":
+            print(f"[UPDATED] {r['skill']}: {r['old_sha']} -> {r['new_sha']} ({r['tag']})")
+        elif st == "update_available":
+            print(f"[UPDATE] {r['skill']}: {r['old_sha']} -> {r['new_sha']} ({r['tag']}). Run: python scripts/living_wiki_cli.py check-upstream --skill {r['skill']} --update")
+        elif not quiet:
+            if st in ("up_to_date", "cached"):
+                print(f"[OK] {r['skill']}: {r.get('local_sha', '')} ({r.get('tag', '')}) [{st}]")
+            elif st in ("offline", "backoff"):
+                print(f"[SKIP] {r['skill']}: {st} ({r.get('message', '')})")
+            else:
+                print(f"[WARN] {r['skill']}: {r.get('message', st)}")
     return 0
 
 
@@ -1384,9 +1668,29 @@ def main():
     p_src = subparsers.add_parser("search", help="Search Markdown memory and skills directly without ALMF")
     p_src.add_argument("query", help="Search query string")
     p_src.add_argument("--dir", help="Target project directory (default: current directory)")
+    p_src.add_argument("--type", choices=["all", "memory", "rules", "topic", "pitfall", "decision", "skill"], default="all", help="Filter by layer/section type")
+    p_src.add_argument("--compact", action="store_true", help="Print compact index rows only (path:line + score + section)")
     p_src.add_argument("--limit", type=int, default=10, help="Max results (default: 10)")
     p_src.add_argument("--all", action="store_true", help="Include superseded and archived skills")
     p_src.add_argument("--json", action="store_true", help="Emit JSON results")
+
+    # slice
+    p_slc = subparsers.add_parser("slice", help="Read surrounding lines around a search hit")
+    p_slc.add_argument("file", help="Relative path inside project directory")
+    p_slc.add_argument("line", type=int, help="Target line number (1-based)")
+    p_slc.add_argument("--context", type=int, default=5, help="Context lines before and after (default: 5)")
+    p_slc.add_argument("--dir", help="Target project directory (default: current directory)")
+    p_slc.add_argument("--json", action="store_true", help="Emit JSON slice")
+
+    # check-upstream
+    p_up = subparsers.add_parser("check-upstream", help="Weekly offline-safe upstream check/update for vendored skills (e.g. caveman)")
+    p_up.add_argument("--dir", help="Target project directory (default: cwd with skills/ or repo root)")
+    p_up.add_argument("--skill", help="Check only one vendored skill directory name")
+    p_up.add_argument("--interval-days", type=float, help="Override check interval in days (default: upstream.json or 7)")
+    p_up.add_argument("--update", action="store_true", help="Download and atomically apply newer verified SKILL.md")
+    p_up.add_argument("--quiet", action="store_true", help="Stay silent unless an update is available or applied")
+    p_up.add_argument("--force", action="store_true", help="Ignore weekly cooldown and check immediately")
+    p_up.add_argument("--json", action="store_true", help="Emit JSON results")
 
     # lock
     p_lock = subparsers.add_parser("lock", help="Manage advisory lockfile MEMORY.md.lock")
@@ -1449,6 +1753,8 @@ def main():
         "doctor": cmd_doctor,
         "skill-index": cmd_skill_index,
         "search": cmd_search,
+        "slice": cmd_slice,
+        "check-upstream": cmd_check_upstream,
         "lock": cmd_lock,
         "journal": cmd_journal,
         "pack": cmd_pack,

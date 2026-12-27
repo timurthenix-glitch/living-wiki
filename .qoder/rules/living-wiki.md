@@ -31,7 +31,8 @@
 ## 5. Обучение, скилы и многоагентность
 - **Обучение на референсах**: дедупликация → IR/метрики (`scripts/presets/`) → честная матрица точности/метода (`templates/study-report.md`: `Tier 1/2/3`, `measured`/`visual/audio`/`transcript-only`/`unknown`) → анти-паттерны → **отдельный `skills/<имя-формата>/SKILL.md`** для каждого нового стиля/автора/формата (с триггерами в `Use when ...`) + `memory/<тема>.md` + указатель в `MEMORY.md` (не сваливать в общий `MEMORY.md` и не смешивать с чужим скилом).
 - **Скилы**: frontmatter `name`, `description` (`Use when …`), `updated`, опц. `kind`, `status` (`active|superseded|archived`), `superseded_by`; 3-слойная `## Проверка` (авто-метрики + визуал/звук + регрессия из `## Грабли`). Индекс: `python scripts/living_wiki_cli.py skill-index`.
-- **Многоагентность**: `MEMORY.md.lock` (TTL 15с) или `memory/journal.log`; поиск по Markdown: `python scripts/living_wiki_cli.py search "<запрос>"`.
+- **Многоагентность и поиск**: `MEMORY.md.lock` (TTL 15с) или `memory/journal.log`; 3-шаговый поиск без `.almf`: `search "<запрос>" --compact [--type ...]` → `slice <файл> <строка> --context 5`.
+- **Встроенный `caveman`**: `skills/caveman/SKILL.md` (`upstream.json`); раз в 7 дней тихо запускай `python scripts/living_wiki_cli.py check-upstream --quiet --update` (молчит, если актуально; сообщает `old→new`, если обновился).
 
 ## 6. Аудит каждого ответа
 Перед завершением содержательной задачи (фича, фикс, рефакторинг, обучение на корпусе) молча проверь:

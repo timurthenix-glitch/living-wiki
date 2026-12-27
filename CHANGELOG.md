@@ -2,6 +2,14 @@
 
 `bootstrap_version` в `AGENTS.md` и `skills/living-wiki/SKILL.md` — версия схемы vault, оба файла обновляются синхронно и **точно** совпадают (это два формата одной и той же цифры: YAML frontmatter в skill-файле vs заголовок в AGENTS.md). `version` в `.claude-plugin/plugin.json` — версия самого пакета плагина, отдельный semver: он обязан быть **не меньше** `bootstrap_version`, но может уйти вперёд неё ради чисто упаковочных релизов (хуки, лицензия, примеры, CI), которые не меняют схему vault — см. раздел «Версионирование» в README.md. `scripts/check-version-sync.sh` (в CI) проверяет оба правила.
 
+## Package v2.2.0 (rules v2) — 2026-12-27
+
+- **Встроен скил `caveman` (`skills/caveman/`):** актуальная версия из `JuliusBrussee/caveman` (Apache-2.0, tag `v5.1.0`, commit `2178ed6`) + `LICENSE` + манифест `upstream.json`.
+- **Тихое еженедельное обновление `check-upstream`:** `python scripts/living_wiki_cli.py check-upstream [--skill NAME] [--interval-days 7] [--update] [--quiet] [--force] [--json]` — раз в 7 дней оффлайн-безопасно проверяет GitHub API (кэш в `.cache/living-wiki-upstream.json`, backoff `6 ч` при оффлайне), валидирует скачанный `SKILL.md` (UTF-8, frontmatter `name`, размер `150..100000` Б) по точному commit SHA и обновляет атомарно. В `--quiet` молчит, если обновлений нет.
+- **Прогрессивный 3-шаговый поиск (идея `claude-mem`, но без демона/SQLite):** `search` получил `--type all|memory|rules|topic|pitfall|decision|skill` и `--compact`; добавлена команда `slice <file> <line> [--context 5]` (с защитой от path traversal).
+- **Улучшен парсер frontmatter и `doctor`:** поддержка YAML block scalars (`>` / `|`) и валидация вендорных скилов с `upstream.json` без ложных предупреждений.
+- **Синхронизация:** `plugin.json`/`marketplace.json` → `2.2.0`, `AGENTS.md` сохранён `< 16 КБ`, `rules_hash` и 8 указателей обновлены.
+
 ## Package v2.1.1 (rules v2) — 2026-12-27
 
 - **Явный авто-триггер создания отдельного скила при обучении новому стилю/автору/формату:** в `AGENTS.md` §5, `skills/living-wiki/SKILL.md` §3 и `templates/rule-pointer.md` зафиксировано правило развилки:

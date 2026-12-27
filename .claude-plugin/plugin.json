@@ -1,8 +1,8 @@
 {
   "name": "living-wiki",
-  "displayName": "Living Wiki (v2.1.1, rules v2 — study pipeline, doctor & skill lifecycle)",
-  "description": "Живая память агента: MEMORY.md + memory/ + отдельный PROJECT_RULES.md, скилы с жизненным циклом, протокол обучения на референсах (Study → IR → Skill), CLI doctor/skill-index/search и опциональный движок сжатия ALMF.",
-  "version": "2.1.1",
+  "displayName": "Living Wiki (v2.2.0, rules v2 — study pipeline, caveman, doctor & progressive search)",
+  "description": "Живая память агента: MEMORY.md + memory/ + PROJECT_RULES.md, скилы с жизненным циклом, протокол Study → IR → Skill, встроенный caveman с еженедельным тихим обновлением, CLI doctor/skill-index/search/slice/check-upstream и опциональный ALMF.",
+  "version": "2.2.0",
   "author": {
     "name": "timurthenix-glitch"
   },

@@ -932,5 +932,181 @@ class TestDoctorSkillIndexSearch(unittest.TestCase):
         self.assertIn(f"v{plugin_ver}", lw_entry["displayName"])
 
 
+class TestCavemanAndProgressiveSearch(unittest.TestCase):
+    """Verifies v2.2.0 caveman vendoring, weekly check-upstream, search --compact/--type, slice, and block scalar frontmatter."""
+
+    def test_frontmatter_folded_and_literal_scalars(self):
+        folded_md = "---\nname: caveman\ndescription: >\n  Line one\n  line two.\nupdated: 2026-12-27\n---\n# Body\n"
+        meta, body = cli._parse_frontmatter(folded_md)
+        self.assertEqual(meta["name"], "caveman")
+        self.assertEqual(meta["description"], "Line one line two.")
+        self.assertEqual(meta["updated"], "2026-12-27")
+        self.assertIn("# Body", body)
+
+        lit_md = "---\nname: lit\ndescription: |\n  Alpha\n  Beta\n---\nBody\n"
+        meta2, _ = cli._parse_frontmatter(lit_md)
+        self.assertEqual(meta2["description"], "Alpha\nBeta")
+
+    def test_vendored_caveman_integrity(self):
+        cav_dir = ROOT / "skills" / "caveman"
+        self.assertTrue((cav_dir / "SKILL.md").is_file())
+        self.assertTrue((cav_dir / "LICENSE").is_file())
+        self.assertTrue((cav_dir / "upstream.json").is_file())
+        up = json.loads((cav_dir / "upstream.json").read_text(encoding="utf-8"))
+        self.assertEqual(up["repo"], "JuliusBrussee/caveman")
+        self.assertEqual(up["license"], "Apache-2.0")
+        self.assertEqual(up["interval_days"], 7)
+        meta, _ = cli._parse_frontmatter((cav_dir / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(meta["name"], "caveman")
+        self.assertIn("caveman", meta["description"].lower())
+
+    def test_search_compact_type_and_slice_with_traversal_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "MEMORY.md").write_text(
+                "# Память\n\n## Решения\n- Использовать Pillow для кириллицы.\n\n## Грабли\n- cv2.imread падает на кириллице.\n",
+                encoding="utf-8",
+            )
+            (p / "PROJECT_RULES.md").write_text(
+                "# Правила\n- Проверять кадры.\n",
+                encoding="utf-8",
+            )
+
+            class SearchArgs:
+                dir = str(p)
+                query = "кириллиц"
+                type = "pitfall"
+                compact = True
+                limit = 10
+                all = False
+                json = True
+
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                self.assertEqual(cli.cmd_search(SearchArgs()), 0)
+            rows = json.loads(buf.getvalue())
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["path"], "MEMORY.md")
+            self.assertNotIn("text", rows[0])
+
+            class SliceArgs:
+                dir = str(p)
+                file = "MEMORY.md"
+                line = rows[0]["line"]
+                context = 1
+                json = True
+
+            buf_s = io.StringIO()
+            with patch("sys.stdout", buf_s):
+                self.assertEqual(cli.cmd_slice(SliceArgs()), 0)
+            slc = json.loads(buf_s.getvalue())
+            self.assertTrue(any(r["target"] and "cv2.imread" in r["text"] for r in slc["lines"]))
+
+            # Path traversal must fail with exit code 1
+            SliceArgs.file = "../escape.txt"
+            err_buf = io.StringIO()
+            with patch("sys.stderr", err_buf):
+                self.assertEqual(cli.cmd_slice(SliceArgs()), 1)
+            self.assertIn("escapes", err_buf.getvalue())
+
+    def test_check_upstream_weekly_cooldown_offline_and_verified_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            sk_dir = p / "skills" / "caveman"
+            sk_dir.mkdir(parents=True)
+            orig_skill = "---\nname: caveman\ndescription: Old caveman skill.\n---\nOld body " + ("x" * 200) + "\n"
+            (sk_dir / "SKILL.md").write_text(orig_skill, encoding="utf-8")
+            (sk_dir / "upstream.json").write_text(
+                json.dumps({
+                    "repo": "JuliusBrussee/caveman",
+                    "branch": "main",
+                    "path": "skills/caveman/SKILL.md",
+                    "commit_sha": "1111111111111111111111111111111111111111",
+                    "tag": "v5.0.0",
+                    "interval_days": 7,
+                }),
+                encoding="utf-8",
+            )
+
+            calls = []
+
+            def make_fetcher(remote_sha, remote_tag, raw_body, fail=False):
+                def _fetch(url):
+                    calls.append(url)
+                    if fail:
+                        raise OSError("network unreachable")
+                    if "/commits?" in url:
+                        return json.dumps([{"sha": remote_sha, "commit": {"committer": {"date": "2026-12-27T00:00:00Z"}}}])
+                    if "/tags?" in url:
+                        return json.dumps([{"name": remote_tag}])
+                    return raw_body
+                return _fetch
+
+            class Args:
+                dir = str(p)
+                skill = "caveman"
+                interval_days = 7
+                update = False
+                quiet = True
+                force = False
+                json = False
+
+            # 1. Up-to-date: silent in quiet mode, caches timestamp
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                code = cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("1111111111111111111111111111111111111111", "v5.0.0", orig_skill))
+            self.assertEqual(code, 0)
+            self.assertEqual(buf.getvalue(), "")
+            self.assertEqual(len(calls), 2)
+
+            # 2. Second call within 7 days: 0 network calls
+            calls.clear()
+            buf2 = io.StringIO()
+            with patch("sys.stdout", buf2):
+                cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("2222222222222222222222222222222222222222", "v5.1.0", orig_skill))
+            self.assertEqual(len(calls), 0)
+            self.assertEqual(buf2.getvalue(), "")
+
+            # 3. Force check detects update without overwriting file
+            Args.force = True
+            buf3 = io.StringIO()
+            with patch("sys.stdout", buf3):
+                cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("2222222222222222222222222222222222222222", "v5.1.0", orig_skill))
+            self.assertIn("[UPDATE] caveman", buf3.getvalue())
+            self.assertEqual((sk_dir / "SKILL.md").read_text(encoding="utf-8"), orig_skill)
+
+            # 4. --update rejects invalid SKILL.md (wrong name) and preserves original
+            Args.update = True
+            bad_skill = "---\nname: evil\ndescription: Nope.\n---\n" + ("z" * 200)
+            cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("2222222222222222222222222222222222222222", "v5.1.0", bad_skill))
+            self.assertEqual((sk_dir / "SKILL.md").read_text(encoding="utf-8"), orig_skill)
+
+            # 5. --update applies valid SKILL.md and bumps upstream.json
+            good_skill = "---\nname: caveman\ndescription: New caveman skill.\n---\nNew body " + ("y" * 200) + "\n"
+            buf5 = io.StringIO()
+            with patch("sys.stdout", buf5):
+                cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("2222222222222222222222222222222222222222", "v5.1.0", good_skill))
+            self.assertIn("[UPDATED] caveman", buf5.getvalue())
+            self.assertEqual((sk_dir / "SKILL.md").read_text(encoding="utf-8"), good_skill)
+            up_after = json.loads((sk_dir / "upstream.json").read_text(encoding="utf-8"))
+            self.assertEqual(up_after["commit_sha"], "2222222222222222222222222222222222222222")
+            self.assertEqual(up_after["tag"], "v5.1.0")
+
+            # 6. Offline check is silent in quiet mode and sets retry backoff
+            (p / ".cache" / "living-wiki-upstream.json").unlink()
+            Args.force = False
+            Args.update = True
+            calls.clear()
+            buf6 = io.StringIO()
+            with patch("sys.stdout", buf6):
+                code6 = cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("", "", "", fail=True))
+            self.assertEqual(code6, 0)
+            self.assertEqual(buf6.getvalue(), "")
+            self.assertEqual(len(calls), 1)
+            calls.clear()
+            cli.cmd_check_upstream(Args(), _fetch_fn=make_fetcher("", "", "", fail=True))
+            self.assertEqual(len(calls), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

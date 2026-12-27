@@ -1,7 +1,7 @@
 ---
 name: living-wiki
 description: Use when the user asks to set up, audit, or maintain an agent memory — persistent project memory plus reusable skill files in plain markdown (MEMORY.md with short declarative facts, memory/<topic>.md cold layer, PROJECT_RULES.md for domain rules, skills/<name>/SKILL.md for repeatable procedures and reference-study pipelines). Use for a personal wiki, second brain, living memory, self-improving agent memory, learning from a reference corpus, or "remember this across sessions". Does NOT produce documentation for a codebase or a team wiki.
-rules_hash: 51547c24ba8b1c246b600b0bdd24a377995b52e86e16590c36574cc48785ec0e
+rules_hash: eca4274e18e76756b2924436c6536ca0285cccfaa3ea6926fca729523c474e76
 updated: 2026-12-27
 status: active
 kind: procedure
@@ -54,7 +54,8 @@ kind: procedure
 ### 5. Аудит ответа (с гейтом) и многоагентность
 - На содержательной задаче (код, фикс, рефакторинг, обучение на корпусе, правила) проверь: новый факт? решение/грабли (+ blast radius)? повторяемая процедура? устаревшая запись/скил? На тривиальные вопросы аудит не запускается.
 - Конкурентная работа: `lock acquire/release` (`MEMORY.md.lock`, TTL 15с) или `journal append/consolidate` (`memory/journal.log`).
-- Прямой поиск по Markdown без `.almf`: `python scripts/living_wiki_cli.py search "<запрос>"`.
+- Прямой поиск (3 шага, без `.almf`): `python scripts/living_wiki_cli.py search "<запрос>" --compact [--type memory|rules|topic|pitfall|decision|skill]` → `slice <файл> <строка> --context 5`.
+- Встроенный скил `skills/caveman/` (`JuliusBrussee/caveman`, Apache-2.0, `upstream.json`): при старте содержательной сессии тихо запускай `python scripts/living_wiki_cli.py check-upstream --quiet --update` (раз в 7 дней, оффлайн-безопасно, кэш в `.cache/`). Нет обновлений — молчи; обновился — сообщи `old→new` одной строкой.
 - Опциональный бинарный режим ALMF (`pack`/`unpack`/`query`/`stats`/`migrate`): детали в `docs/ALMF_SPECIFICATION.md`.
 
 ## Грабли

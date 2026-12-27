@@ -8,8 +8,8 @@
   "plugins": [
     {
       "name": "living-wiki",
-      "displayName": "Living Wiki (v2.1.1, rules v2 — study pipeline, doctor & skill lifecycle)",
-      "description": "Живая память агента в единой схеме v2: MEMORY.md (профили 6k/15k/50k), холодный слой memory/, отдельный PROJECT_RULES.md, скилы с kind/status/superseded_by и 3-слойной проверкой, пайплайн обучения Study → IR → Skill, CLI doctor/skill-index/search и опциональный ALMF.",
+      "displayName": "Living Wiki (v2.2.0, rules v2 — study pipeline, caveman, doctor & progressive search)",
+      "description": "Живая память агента в единой схеме v2: MEMORY.md (6k/15k/50k), холодный слой memory/, PROJECT_RULES.md, скилы с kind/status/superseded_by, Study → IR → Skill, встроенный caveman с тихой еженедельной проверкой обновлений, CLI doctor/skill-index/search/slice/check-upstream и опциональный ALMF.",
       "source": "."
     },
     {
