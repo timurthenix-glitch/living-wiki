@@ -2,6 +2,20 @@
 
 `bootstrap_version` в `AGENTS.md` и `skills/living-wiki/SKILL.md` — версия схемы vault, оба файла обновляются синхронно и **точно** совпадают (это два формата одной и той же цифры: YAML frontmatter в skill-файле vs заголовок в AGENTS.md). `version` в `.claude-plugin/plugin.json` — версия самого пакета плагина, отдельный semver: он обязан быть **не меньше** `bootstrap_version`, но может уйти вперёд неё ради чисто упаковочных релизов (хуки, лицензия, примеры, CI), которые не меняют схему vault — см. раздел «Версионирование» в README.md. `scripts/check-version-sync.sh` (в CI) проверяет оба правила.
 
+## Package v2.1.0 (rules v2) — 2026-12-27
+
+Закрыты системные дыры, вскрытые боевой эксплуатацией Living Wiki на крупном мультимодальном проекте (десятки сессий, реверс-инжиниринг `.aep`/`.prfpset`/`.ffx`, аудит видео/превью, 23 скила):
+
+- **Разделение ядра и правил проекта:** `AGENTS.md` сжат (~11 КБ вместо 18+ КБ), доменные правила выносятся в отдельный `PROJECT_RULES.md`, чтобы не ломать `rules_hash` и не попадать под обрезку контекста (~24 КБ).
+- **Протокол обучения на референсах (`Study → IR → Skill`):** дедупликация корпуса → машиночитаемый IR/метрики (`scripts/presets/`) → честная матрица точности (`Tier 1/2/3`) и метода проверки (`measured` / `visual/audio` / `transcript-only` / `unknown`) → анти-паттерны → 3 слоя (аудит `memory/` + `skills/` + скрипт). Добавлен шаблон `templates/study-report.md`.
+- **Эволюция и жизненный цикл скилов:** поля `kind: procedure | registry`, `status: active | superseded | archived`, `superseded_by`; 3-слойная `## Проверка` (авто-метрики + визуальный/сенсорный осмотр + регрессия из `## Грабли`).
+- **Контекстная гигиена памяти:** тег `[scope: ...]` для многоформатных проектов, формат грабель с `blast radius` (`Симптом → Корень → Фикс → Где ещё проверить`), выравнивание профилей `compact`/`standard`/`expanded` (6k/15k/50k) между `AGENTS.md` и `SKILL.md`, правила UTF-8/CRLF/кириллицы на Windows.
+- **Новые команды CLI (`scripts/living_wiki_cli.py`):**
+  - `doctor [--dir PATH] [--profile ...] [--strict] [--json]` — аудит `AGENTS.md`, `MEMORY.md`, `memory/`, `skills/`, сирот, `>15 КБ`, `[[wikilinks]]`, длинных строк, дрифта `rules_hash`;
+  - `skill-index [--dir PATH] [--all] [--json]` — компактный индекс активных скилов;
+  - `search QUERY [--dir PATH] [--limit N] [--all] [--json]` — прямой поиск по Markdown без упаковки в `.almf`.
+- **Синхронизация и CI:** выровнены `rules_hash` между `AGENTS.md` и `skills/living-wiki/SKILL.md`, `plugin.json`/`marketplace.json` → `2.1.0`, `README.md` обновлён под единую `v2` (и явное предупреждение копировать `templates/MEMORY.md`, а не рабочий `MEMORY.md` репозитория); `check-version-sync.sh` проверяет `rules_hash` в `SKILL.md` и `displayName` в `marketplace.json`; в `.github/workflows/checks.yml` добавлен прогон `tests/`.
+
 ## Package v2.0.2 (rules v2) — 2026-11-18
 
 - **fix(cli):** `check-size` резолвил относительный путь от корня инструмента, а не от текущей папки, и из проекта молча мерил `MEMORY.md` самого инструмента (1529 символов вместо 3627). Теперь относительный путь ищется в текущей папке, а от корня — только если файла рядом нет.

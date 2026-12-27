@@ -8,6 +8,9 @@ Usage:
     python scripts/living_wiki_cli.py check-version
     python scripts/living_wiki_cli.py check-json
     python scripts/living_wiki_cli.py check-size [FILE] [--profile compact|standard|expanded]
+    python scripts/living_wiki_cli.py doctor [--dir PATH] [--profile compact|standard|expanded] [--strict] [--json]
+    python scripts/living_wiki_cli.py skill-index [--dir PATH] [--all] [--json]
+    python scripts/living_wiki_cli.py search QUERY [--dir PATH] [--limit N] [--all] [--json]
     python scripts/living_wiki_cli.py lock {acquire|release|status} [--agent AGENT] [--ttl SECONDS] [--timeout SECONDS]
     python scripts/living_wiki_cli.py journal {append|consolidate|status} [--agent AGENT] [--section SECTION] [FACT]
     python scripts/living_wiki_cli.py pack [INPUT] [-o OUTPUT] [--mode {auto,trace,arch,code}]
@@ -85,6 +88,118 @@ PROFILES = {
     "expanded": {"warning": 45000, "ceiling": 50000},
 }
 
+CANONICAL_SECTIONS = [
+    "О пользователе",
+    "Проект и стек",
+    "Решения",
+    "Грабли",
+    "Открытые вопросы",
+]
+
+VALID_SKILL_KINDS = {"procedure", "registry"}
+VALID_SKILL_STATUSES = {"active", "superseded", "archived"}
+AGENTS_WARN_BYTES = 16000
+AGENTS_ERROR_BYTES = 20000
+TOPIC_WARN_BYTES = 15 * 1024
+FACT_WARN_CHARS = 200
+SKILL_WARN_LINES = 150
+SKILL_INDEX_HINT_COUNT = 7
+
+
+def _compute_agents_hash(agents_file: Path):
+    raw_bytes = agents_file.read_bytes()
+    lines = [
+        line.replace(b"\r", b"")
+        for line in raw_bytes.splitlines(keepends=True)
+        if not line.startswith(b"rules_hash:")
+    ]
+    computed = hashlib.sha256(b"".join(lines)).hexdigest()
+    m = re.search(r"^rules_hash:\s*([0-9a-f]+)", raw_bytes.decode("utf-8", errors="replace"), re.M)
+    stored = m.group(1) if m else None
+    return stored, computed
+
+
+def _parse_frontmatter(text: str):
+    """Parse flat YAML frontmatter without external dependencies."""
+    norm = text.replace("\r\n", "\n").replace("\r", "\n")
+    if not norm.startswith("---\n"):
+        return {}, norm
+    end_idx = norm.find("\n---", 4)
+    if end_idx == -1:
+        return {}, norm
+    after = norm[end_idx + 4:]
+    if after and not after.startswith("\n"):
+        return {}, norm
+    fm_block = norm[4:end_idx]
+    body = after[1:] if after.startswith("\n") else after
+    meta = {}
+    for line in fm_block.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or ":" not in stripped:
+            continue
+        key, val = stripped.split(":", 1)
+        key = key.strip()
+        val = val.strip()
+        if val and val[0] not in ("'", '"'):
+            val = re.split(r"\s+#", val, maxsplit=1)[0].strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        meta[key] = val
+    return meta, body
+
+
+def _strip_code_spans_and_blocks(text: str) -> str:
+    """Remove fenced code blocks and inline code spans before link/wikilink checks."""
+    out_lines = []
+    in_fence = False
+    for line in text.replace("\r", "").splitlines():
+        if re.match(r"^\s*```", line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        cleaned = re.sub(r"`[^`\n]*`", "", line)
+        out_lines.append(cleaned)
+    return "\n".join(out_lines)
+
+
+def _find_wikilinks(text: str):
+    cleaned = _strip_code_spans_and_blocks(text)
+    return re.findall(r"\[\[[^\]\n]+\]\]", cleaned)
+
+
+def _collect_skill_records(project_dir: Path):
+    skills_dir = project_dir / "skills"
+    if not skills_dir.is_dir():
+        return []
+    records = []
+    for entry in sorted(skills_dir.iterdir(), key=lambda p: p.name.lower()):
+        if not entry.is_dir():
+            continue
+        skill_file = entry / "SKILL.md"
+        if not skill_file.is_file():
+            continue
+        raw = skill_file.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+        meta, body = _parse_frontmatter(raw)
+        lines = raw.splitlines()
+        records.append({
+            "dir_name": entry.name,
+            "path": skill_file,
+            "rel_path": f"skills/{entry.name}/SKILL.md",
+            "meta": meta,
+            "body": body,
+            "raw": raw,
+            "line_count": len(lines),
+            "name": meta.get("name", "") or entry.name,
+            "description": meta.get("description", ""),
+            "updated": meta.get("updated", ""),
+            "kind": (meta.get("kind", "") or "procedure").lower(),
+            "status": (meta.get("status", "") or "active").lower(),
+            "superseded_by": meta.get("superseded_by", ""),
+            "rules_hash": meta.get("rules_hash", ""),
+        })
+    return records
+
 
 def cmd_hash(args):
     agents_file = ROOT / "AGENTS.md"
@@ -92,18 +207,8 @@ def cmd_hash(args):
         print("::error::AGENTS.md not found", file=sys.stderr)
         return 1
 
-    with open(agents_file, "rb") as f:
-        raw_bytes = f.read()
-
-    lines = [
-        line.replace(b"\r", b"")
-        for line in raw_bytes.splitlines(keepends=True)
-        if not line.startswith(b"rules_hash:")
-    ]
-    computed = hashlib.sha256(b"".join(lines)).hexdigest()
-
-    m = re.search(r"^rules_hash:\s*([0-9a-f]+)", raw_bytes.decode("utf-8", errors="replace"), re.M)
-    stored = m.group(1) if m else None
+    raw_bytes = agents_file.read_bytes()
+    stored, computed = _compute_agents_hash(agents_file)
 
     if getattr(args, "check", False):
         if not stored:
@@ -228,6 +333,34 @@ def cmd_check_version(args):
         print(f"::error::plugin.json ({plugin_ver}) is behind rules marker ({agents_ver})", file=sys.stderr)
         return 1
 
+    if agents_path.exists() and skill_path.exists():
+        agents_hash, _ = _compute_agents_hash(agents_path)
+        skill_meta, _ = _parse_frontmatter(skill_path.read_text(encoding="utf-8"))
+        skill_hash = skill_meta.get("rules_hash")
+        if agents_hash and skill_hash and agents_hash != skill_hash:
+            print(
+                f"::error::rules_hash mismatch between AGENTS.md ({agents_hash}) and SKILL.md ({skill_hash})",
+                file=sys.stderr,
+            )
+            return 1
+
+    marketplace_path = ROOT / ".claude-plugin" / "marketplace.json"
+    if marketplace_path.exists():
+        try:
+            mp = json.loads(marketplace_path.read_text(encoding="utf-8"))
+            for item in mp.get("plugins", []):
+                if item.get("name") == "living-wiki":
+                    dn = item.get("displayName", "")
+                    if f"v{plugin_ver}" not in dn:
+                        print(
+                            f"::error::marketplace.json living-wiki displayName ({dn}) does not match plugin version v{plugin_ver}",
+                            file=sys.stderr,
+                        )
+                        return 1
+        except Exception as e:
+            print(f"::error::Failed to parse {marketplace_path}: {e}", file=sys.stderr)
+            return 1
+
     print(f"OK: version synchronization verified (plugin {plugin_ver} >= rules {agents_ver})")
     return 0
 
@@ -287,6 +420,374 @@ def cmd_check_size(args):
     print(f"Status:             {status}")
     print("=" * 60)
     return exit_code
+
+
+def cmd_doctor(args):
+    """Audit a Living Wiki project directory for structural, size, link, rules, and skill issues."""
+    project_dir = Path(getattr(args, "dir", None) or Path.cwd()).resolve()
+    profile_name = getattr(args, "profile", "compact") or "compact"
+    profile = PROFILES.get(profile_name, PROFILES["compact"])
+    strict = bool(getattr(args, "strict", False))
+    as_json = bool(getattr(args, "json", False))
+
+    if not project_dir.is_dir():
+        print(f"::error::Directory does not exist: {project_dir}", file=sys.stderr)
+        return 1
+
+    findings = []
+
+    def add(level, code, path, message):
+        findings.append({"level": level, "code": code, "path": path, "message": message})
+
+    is_self_repo = (project_dir == ROOT.resolve())
+    agents_stored_hash = None
+
+    # 1. Root cleanliness & parallel memory check
+    try:
+        root_names = {p.name for p in project_dir.iterdir()}
+    except Exception as err:
+        add("error", "DIR_READ_ERROR", ".", f"Cannot read directory: {err}")
+        root_names = set()
+
+    for bad_dir in ("notes", "brain"):
+        if bad_dir in root_names and (project_dir / bad_dir).is_dir():
+            add("warning", "PARALLEL_MEMORY", bad_dir, f"Parallel memory directory '{bad_dir}/' found; merge into MEMORY.md / memory/.")
+    if "memory.md" in root_names and (project_dir / "memory.md").is_file():
+        add("warning", "PARALLEL_MEMORY", "memory.md", "Lowercase 'memory.md' found alongside canonical MEMORY.md.")
+
+    # 2. AGENTS.md checks
+    agents_file = project_dir / "AGENTS.md"
+    if agents_file.is_file():
+        try:
+            raw_bytes = agents_file.read_bytes()
+            agents_text = raw_bytes.decode("utf-8")
+            agents_size = len(raw_bytes)
+            if agents_size > AGENTS_ERROR_BYTES:
+                add(
+                    "error",
+                    "AGENTS_TOO_LARGE",
+                    "AGENTS.md",
+                    f"{agents_size:,} bytes (> {AGENTS_ERROR_BYTES:,}): high truncation risk on ~24 KB prompt limits; move domain rules to PROJECT_RULES.md.",
+                )
+            elif agents_size > AGENTS_WARN_BYTES:
+                add(
+                    "warning",
+                    "AGENTS_LARGE",
+                    "AGENTS.md",
+                    f"{agents_size:,} bytes (> {AGENTS_WARN_BYTES:,}): consider moving domain rules to PROJECT_RULES.md.",
+                )
+            stored, computed = _compute_agents_hash(agents_file)
+            agents_stored_hash = stored
+            if not stored:
+                add("warning", "AGENTS_NO_HASH", "AGENTS.md", "Missing rules_hash in AGENTS.md frontmatter.")
+            elif stored != computed:
+                lvl = "error" if is_self_repo else "warning"
+                add(
+                    lvl,
+                    "AGENTS_HASH_DRIFT",
+                    "AGENTS.md",
+                    f"rules_hash mismatch (stored {stored[:12]}... != computed {computed[:12]}...). Do not auto-overwrite; diff against upstream or move domain rules to PROJECT_RULES.md.",
+                )
+        except UnicodeDecodeError as err:
+            add("error", "INVALID_UTF8", "AGENTS.md", f"Invalid UTF-8 encoding: {err}")
+    else:
+        add("warning", "AGENTS_MISSING", "AGENTS.md", "AGENTS.md not found in project root.")
+
+    # 3. MEMORY.md checks
+    mem_file = project_dir / "MEMORY.md"
+    mem_text = ""
+    mem_clean = ""
+    if not mem_file.is_file():
+        add("error", "MEM_MISSING", "MEMORY.md", "MEMORY.md not found in project root.")
+    else:
+        try:
+            mem_raw = mem_file.read_bytes()
+            mem_text = mem_raw.decode("utf-8")
+            mem_clean = mem_text.replace("\r", "")
+            char_count = len(mem_clean)
+            if char_count > profile["ceiling"]:
+                add(
+                    "error",
+                    "MEM_OVERFLOW",
+                    "MEMORY.md",
+                    f"{char_count:,} / {profile['ceiling']:,} chars (profile: {profile_name}): eviction required.",
+                )
+            elif char_count >= profile["warning"]:
+                add(
+                    "warning",
+                    "MEM_WARNING",
+                    "MEMORY.md",
+                    f"{char_count:,} / {profile['ceiling']:,} chars (>= {profile['warning']:,}, profile: {profile_name}).",
+                )
+
+            for sec in CANONICAL_SECTIONS:
+                if f"## {sec}" not in mem_clean:
+                    add("warning", "MEM_SECTION_MISSING", "MEMORY.md", f"Missing canonical section '## {sec}'.")
+
+            wikilinks = _find_wikilinks(mem_clean)
+            if wikilinks:
+                add("error", "WIKILINK_BANNED", "MEMORY.md", f"Found forbidden wikilinks: {', '.join(wikilinks[:5])}.")
+
+            pointer_re = re.compile(r"memory/[^\s\)\]>\"'`]+\.md")
+            long_lines = []
+            for idx, line in enumerate(mem_clean.splitlines(), 1):
+                s = line.strip()
+                if s.startswith("- ") and len(s) > FACT_WARN_CHARS and not re.match(r"^-\s+.*—\s+memory/", s):
+                    long_lines.append((idx, len(s)))
+            if long_lines:
+                sample = ", ".join(f"L{ln}({sz})" for ln, sz in long_lines[:5])
+                add("warning", "FACT_TOO_LONG", "MEMORY.md", f"{len(long_lines)} bullet line(s) > {FACT_WARN_CHARS} chars: {sample}.")
+
+            mem_stripped = _strip_code_spans_and_blocks(mem_clean)
+            checked_refs = set()
+            for m in pointer_re.finditer(mem_stripped):
+                ref = m.group(0)
+                if "<" in ref or ">" in ref or "*" in ref or ref in checked_refs:
+                    continue
+                checked_refs.add(ref)
+                ref_path = project_dir / ref
+                if not ref_path.is_file():
+                    add("error", "BROKEN_MEMORY_LINK", "MEMORY.md", f"Referenced topic file does not exist: {ref}.")
+        except UnicodeDecodeError as err:
+            add("error", "INVALID_UTF8", "MEMORY.md", f"Invalid UTF-8 encoding: {err}")
+
+    # 4. memory/ cold storage checks
+    memory_dir = project_dir / "memory"
+    if memory_dir.is_dir():
+        for entry in sorted(memory_dir.iterdir(), key=lambda p: p.name.lower()):
+            if entry.is_dir():
+                add("error", "MEMORY_NESTED_DIR", f"memory/{entry.name}", "Nested subdirectories inside memory/ are forbidden; use flat memory/<topic>-<subtopic>.md.")
+                continue
+            if entry.suffix.lower() != ".md":
+                continue
+            rel = f"memory/{entry.name}"
+            try:
+                raw_bytes = entry.read_bytes()
+                topic_text = raw_bytes.decode("utf-8")
+                if len(raw_bytes) > TOPIC_WARN_BYTES:
+                    add("warning", "TOPIC_TOO_LARGE", rel, f"{len(raw_bytes):,} bytes (> {TOPIC_WARN_BYTES:,}): split into flat subtopics.")
+                wl = _find_wikilinks(topic_text)
+                if wl:
+                    add("error", "WIKILINK_BANNED", rel, f"Found forbidden wikilinks: {', '.join(wl[:5])}.")
+                if mem_clean and entry.name not in mem_clean:
+                    add("warning", "TOPIC_ORPHAN", rel, "Topic file is not referenced in MEMORY.md.")
+            except UnicodeDecodeError as err:
+                add("error", "INVALID_UTF8", rel, f"Invalid UTF-8 encoding: {err}")
+
+    # 5. skills/ checks
+    skills = _collect_skill_records(project_dir)
+    skill_dir_names = {s["dir_name"] for s in skills}
+    active_count = 0
+    for sk in skills:
+        rel = sk["rel_path"]
+        meta = sk["meta"]
+        if not meta.get("name"):
+            add("error", "SKILL_NO_NAME", rel, "Missing 'name' in SKILL.md frontmatter.")
+        if not sk["description"]:
+            add("error", "SKILL_NO_DESC", rel, "Missing 'description' in SKILL.md frontmatter.")
+        elif "use when" not in sk["description"].lower():
+            add("warning", "SKILL_TRIGGER_MISSING", rel, "Description should include a 'Use when ...' trigger.")
+        if not sk["updated"]:
+            add("warning", "SKILL_NO_UPDATED", rel, "Missing 'updated' date in SKILL.md frontmatter.")
+
+        if sk["kind"] not in VALID_SKILL_KINDS:
+            add("error", "SKILL_INVALID_KIND", rel, f"Invalid kind '{sk['kind']}' (expected: procedure | registry).")
+        if sk["status"] not in VALID_SKILL_STATUSES:
+            add("error", "SKILL_INVALID_STATUS", rel, f"Invalid status '{sk['status']}' (expected: active | superseded | archived).")
+
+        if sk["status"] == "superseded":
+            if not sk["superseded_by"]:
+                add("error", "SKILL_MISSING_SUPERSEDED_BY", rel, "Status is 'superseded' but 'superseded_by' is empty.")
+            elif sk["superseded_by"] not in skill_dir_names:
+                add("warning", "SKILL_BROKEN_SUPERSEDED_BY", rel, f"superseded_by target '{sk['superseded_by']}' not found in skills/.")
+
+        if sk["dir_name"] == "living-wiki" and sk["rules_hash"] and agents_stored_hash:
+            if sk["rules_hash"] != agents_stored_hash:
+                lvl = "error" if is_self_repo else "warning"
+                add(
+                    lvl,
+                    "SKILL_HASH_DRIFT",
+                    rel,
+                    f"rules_hash in skills/living-wiki/SKILL.md ({sk['rules_hash'][:12]}...) != AGENTS.md ({agents_stored_hash[:12]}...).",
+                )
+
+        if sk["status"] == "active":
+            active_count += 1
+            if sk["line_count"] > SKILL_WARN_LINES:
+                add("warning", "SKILL_TOO_LONG", rel, f"{sk['line_count']} lines (> {SKILL_WARN_LINES}): move details into details.md.")
+            body = sk["body"]
+            if sk["kind"] == "procedure":
+                req_sections = ["Когда применять", "Шаги", "Грабли", "Проверка"]
+            else:
+                req_sections = ["Когда применять", "Правила"]
+            for sec in req_sections:
+                if not re.search(rf"^##\s+{re.escape(sec)}\b", body, re.M):
+                    add("warning", "SKILL_SECTION_MISSING", rel, f"Missing recommended section '## {sec}' for kind={sk['kind']}.")
+
+    if active_count > SKILL_INDEX_HINT_COUNT:
+        add("info", "SKILL_INDEX_HINT", "skills/", f"{active_count} active skills found (> {SKILL_INDEX_HINT_COUNT}); use 'living_wiki_cli.py skill-index' for a compact view.")
+
+    errors = sum(1 for f in findings if f["level"] == "error")
+    warnings = sum(1 for f in findings if f["level"] == "warning")
+    exit_code = 1 if (errors > 0 or (strict and warnings > 0)) else 0
+
+    if as_json:
+        print(json.dumps({
+            "dir": str(project_dir),
+            "profile": profile_name,
+            "errors": errors,
+            "warnings": warnings,
+            "findings": findings,
+        }, ensure_ascii=False, indent=2))
+        return exit_code
+
+    print(f"Living Wiki Doctor: {project_dir} (profile={profile_name})")
+    for f in findings:
+        tag = {"error": "[ERROR]", "warning": "[WARN] ", "info": "[INFO] "}[f["level"]]
+        print(f"  {tag} {f['code']} ({f['path']}): {f['message']}")
+    status_lbl = "FAIL" if exit_code else "OK"
+    print(f"Result: {status_lbl} ({errors} error(s), {warnings} warning(s))")
+    return exit_code
+
+
+def cmd_skill_index(args):
+    """Print a compact index of skills in a project directory."""
+    project_dir = Path(getattr(args, "dir", None) or Path.cwd()).resolve()
+    show_all = bool(getattr(args, "all", False))
+    as_json = bool(getattr(args, "json", False))
+
+    if not project_dir.is_dir():
+        print(f"::error::Directory does not exist: {project_dir}", file=sys.stderr)
+        return 1
+
+    records = _collect_skill_records(project_dir)
+    if not show_all:
+        records = [r for r in records if r["status"] == "active"]
+
+    if as_json:
+        payload = [
+            {
+                "name": r["name"],
+                "dir": r["dir_name"],
+                "path": r["rel_path"],
+                "kind": r["kind"],
+                "status": r["status"],
+                "superseded_by": r["superseded_by"],
+                "updated": r["updated"],
+                "description": r["description"],
+                "lines": r["line_count"],
+            }
+            for r in records
+        ]
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    if not records:
+        print("No matching skills found.")
+        return 0
+
+    print(f"Skills ({len(records)}):")
+    for r in records:
+        extra = f", superseded_by={r['superseded_by']}" if r["status"] == "superseded" and r["superseded_by"] else ""
+        upd = r["updated"] or "n/a"
+        desc = r["description"].replace("\n", " ").strip()
+        if len(desc) > 140:
+            desc = desc[:137] + "..."
+        print(f"  - {r['name']} [kind={r['kind']}, status={r['status']}{extra}, updated={upd}]: {desc}")
+    return 0
+
+
+def cmd_search(args):
+    """Search directly across Markdown memory and skills without packing into ALMF."""
+    project_dir = Path(getattr(args, "dir", None) or Path.cwd()).resolve()
+    query = (args.query or "").strip()
+    limit = max(1, int(getattr(args, "limit", 10) or 10))
+    include_all = bool(getattr(args, "all", False))
+    as_json = bool(getattr(args, "json", False))
+
+    if not project_dir.is_dir():
+        print(f"::error::Directory does not exist: {project_dir}", file=sys.stderr)
+        return 1
+    if not query:
+        print("::error::Empty search query", file=sys.stderr)
+        return 1
+
+    q_lower = query.lower()
+    tokens = re.findall(r"[\w\u0400-\u04FF]+", q_lower)
+    if not tokens:
+        tokens = [q_lower]
+
+    targets = []
+    for top in ("MEMORY.md", "PROJECT_RULES.md"):
+        p = project_dir / top
+        if p.is_file():
+            targets.append((top, p, 1.25 if top == "MEMORY.md" else 1.15))
+    memory_dir = project_dir / "memory"
+    if memory_dir.is_dir():
+        for p in sorted(memory_dir.glob("*.md"), key=lambda x: x.name.lower()):
+            targets.append((f"memory/{p.name}", p, 1.0))
+    for sk in _collect_skill_records(project_dir):
+        if include_all or sk["status"] == "active":
+            targets.append((sk["rel_path"], sk["path"], 1.05))
+
+    hits = []
+    for rel, path, boost in targets:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace").replace("\r", "")
+        except Exception:
+            continue
+        section = ""
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if stripped.startswith("#"):
+                section = stripped.lstrip("#").strip()
+            l_lower = stripped.lower()
+            sec_lower = section.lower()
+            score = 0.0
+            if q_lower in l_lower:
+                score += 4.0
+            matched_tokens = 0
+            for tok in tokens:
+                if tok in l_lower:
+                    score += 2.0
+                    matched_tokens += 1
+                elif len(tok) >= 4 and tok[:4] in l_lower:
+                    score += 1.0
+                    matched_tokens += 1
+                elif tok in sec_lower:
+                    score += 0.5
+            if score <= 0 or matched_tokens == 0:
+                continue
+            if "грабли" in sec_lower:
+                score += 0.25
+            hits.append({
+                "path": rel,
+                "line": lineno,
+                "section": section,
+                "score": round(score * boost, 2),
+                "text": stripped,
+            })
+
+    hits.sort(key=lambda h: (-h["score"], h["path"], h["line"]))
+    top_hits = hits[:limit]
+
+    if as_json:
+        print(json.dumps(top_hits, ensure_ascii=False, indent=2))
+        return 0
+
+    if not top_hits:
+        print("[No matching Markdown lines found]")
+        return 0
+
+    for h in top_hits:
+        snippet = h["text"]
+        if len(snippet) > 180:
+            snippet = snippet[:177] + "..."
+        sec_info = f" [{h['section']}]" if h["section"] else ""
+        print(f"{h['path']}:{h['line']} ({h['score']:.2f}){sec_info}: {snippet}")
+    return 0
 
 
 def cmd_lock(args):
@@ -866,6 +1367,27 @@ def main():
     p_size.add_argument("file", nargs="?", default="MEMORY.md", help="File to check (default: MEMORY.md)")
     p_size.add_argument("--profile", choices=["compact", "standard", "expanded"], default="compact", help="Memory profile")
 
+    # doctor
+    p_doc = subparsers.add_parser("doctor", help="Audit MEMORY.md, memory/, AGENTS.md, and skills/ in a project directory")
+    p_doc.add_argument("--dir", help="Target project directory (default: current directory)")
+    p_doc.add_argument("--profile", choices=["compact", "standard", "expanded"], default="compact", help="Memory profile")
+    p_doc.add_argument("--strict", action="store_true", help="Exit 1 on warnings as well as errors")
+    p_doc.add_argument("--json", action="store_true", help="Emit JSON report")
+
+    # skill-index
+    p_ski = subparsers.add_parser("skill-index", help="List compact index of active skills")
+    p_ski.add_argument("--dir", help="Target project directory (default: current directory)")
+    p_ski.add_argument("--all", action="store_true", help="Include superseded and archived skills")
+    p_ski.add_argument("--json", action="store_true", help="Emit JSON index")
+
+    # search
+    p_src = subparsers.add_parser("search", help="Search Markdown memory and skills directly without ALMF")
+    p_src.add_argument("query", help="Search query string")
+    p_src.add_argument("--dir", help="Target project directory (default: current directory)")
+    p_src.add_argument("--limit", type=int, default=10, help="Max results (default: 10)")
+    p_src.add_argument("--all", action="store_true", help="Include superseded and archived skills")
+    p_src.add_argument("--json", action="store_true", help="Emit JSON results")
+
     # lock
     p_lock = subparsers.add_parser("lock", help="Manage advisory lockfile MEMORY.md.lock")
     p_lock.add_argument("action", choices=["acquire", "release", "status"])
@@ -924,6 +1446,9 @@ def main():
         "check-version": cmd_check_version,
         "check-json": cmd_check_json,
         "check-size": cmd_check_size,
+        "doctor": cmd_doctor,
+        "skill-index": cmd_skill_index,
+        "search": cmd_search,
         "lock": cmd_lock,
         "journal": cmd_journal,
         "pack": cmd_pack,
@@ -932,6 +1457,16 @@ def main():
         "stats": cmd_stats,
         "migrate": cmd_migrate,
     }
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    if hasattr(sys.stderr, "reconfigure"):
+        try:
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     return cmds[args.command](args)
 
 

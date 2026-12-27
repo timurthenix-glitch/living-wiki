@@ -11,11 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Rule-pointer files are in sync with templates/rule-pointer.md
         run: bash scripts/check-rule-pointers.sh
-      - name: plugin.json / AGENTS.md / SKILL.md versions are in sync
+      - name: plugin.json / marketplace.json / AGENTS.md / SKILL.md versions and rules_hash are in sync
         run: bash scripts/check-version-sync.sh
       - name: rules_hash matches the instruction layer
         run: bash scripts/rules-hash.sh --check
       - name: JSON manifests parse
         run: bash scripts/check-json-valid.sh
+      - name: Living Wiki CLI doctor self-check
+        run: python3 scripts/living_wiki_cli.py doctor --dir . --strict
+      - name: Living Wiki unit and integration tests
+        run: python3 -m unittest tests/test_living_wiki.py

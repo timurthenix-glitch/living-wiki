@@ -1,26 +1,28 @@
-# Living Wiki — живая память агента: MEMORY.md + скилы
+# Living Wiki — живая память агента: MEMORY.md + скилы (v2)
 
-Один файл памяти и папка скилов, которые агент ведёт сам. Без Obsidian, без графа, без базы данных и API-ключей — обычный markdown, который читает любой агент.
+Единое компактное ядро правил, двуслойная Markdown-память, жизненный цикл скилов, протокол обучения на референсах и кросс-платформенный CLI (`doctor`, `skill-index`, `search`, `check-size`). Без Obsidian, без графа, без базы данных и API-ключей.
 
-> **In English:** a Claude Code plugin (also usable standalone with any file-reading agent) that gives an agent durable project memory — a single `MEMORY.md` of short declarative facts plus `skills/<name>/SKILL.md` for repeatable procedures, both written by the agent as the work happens. The rules and the resulting memory are in Russian; the `description` field above, which Claude Code matches on, is English.
+> **In English:** a Claude Code plugin (also usable standalone with any file-reading agent) that gives an agent durable project memory — a flat `MEMORY.md` of short declarative facts, `memory/<topic>.md` cold storage, separate `PROJECT_RULES.md` for domain rules, `skills/<name>/SKILL.md` for repeatable procedures and registries, a structured Study→IR→Skill reference-learning pipeline, and a stdlib Python CLI (`doctor`, `skill-index`, `search`, `check-size`).
 
 ## Что создаётся в проекте
 
 ```
-AGENTS.md              — правила (копия из этого репозитория)
-MEMORY.md              — горячий слой памяти: факты и указатели, до 6000 символов
-memory/<тема>.md       — холодный слой: детали по темам, читаются по надобности
-skills/<имя>/SKILL.md  — повторяемые процедуры
+AGENTS.md              — ядро правил Living Wiki (единое и компактное, ~14 КБ; проверяется rules_hash)
+PROJECT_RULES.md       — доменные правила проекта (отдельно, чтобы не ломать rules_hash и лимит контекста)
+MEMORY.md              — горячий слой памяти: факты и указатели (compact 6000 / standard 15000 / expanded 50000 симв.)
+memory/<тема>.md       — холодный слой: детали, замеры, аудиты (плоские имена, до ~15 КБ)
+skills/<имя>/SKILL.md  — процедуры (kind: procedure) и реестры (kind: registry); детали при >150 строках в details.md
 ```
 
-Два файла на старте. Ни `wiki/`, ни `journal/`, ни `raw/`, ни `attachments/`, ни дат в именах.
+На старте достаточно `AGENTS.md` и `MEMORY.md` (скопированного из `templates/MEMORY.md`). `PROJECT_RULES.md`, `memory/` и `skills/` появляются по мере необходимости.
 
 ## Как это работает
 
-- Факт выяснился в диалоге — агент пишет его в `MEMORY.md` сразу, в том же ответе. Пользователь не говорит «запиши» и не подводит итог: аудит ответа — часть работы агента.
-- Процедура повторилась дважды или оказалась неочевидной — появляется `skills/<имя>/SKILL.md`. После использования скил дописывается, а подвёл дважды — переписывается.
-- Память не журнал: там только то, что действует сейчас. Дубликаты сливаются, противоречия заменяются.
-- Большой проект не упирается в 6000 символов: детали по областям (архитектура, контракты, схема БД, бизнес-правила) живут в `memory/<тема>.md`, а в `MEMORY.md` остаётся строка-указатель. Переполнение сначала вытесняет в тему, и только потом сжимает; знания при этом не режутся.
+- Факт выяснился в диалоге — агент пишет его в `MEMORY.md` сразу, в том же ответе. Для нескольких форматов/веток используется `[scope: ...]`, для документов и проверок — источник `(ист: …, YYYY-MM-DD)`.
+- Повторяемая процедура становится `skills/<имя>/SKILL.md` с `kind`, `status` (`active | superseded | archived`), `superseded_by` и 3-слойной `## Проверка` (авто-метрики + визуальный/сенсорный осмотр + регрессия из `## Грабли`).
+- Для обучения на корпусе примеров/пресетов/видео/логов используется пайплайн **Study → IR/метрики → честная матрица точности/метода → анти-паттерны → Skill** (шаблон `templates/study-report.md`).
+- Доменные правила проекта хранятся в `PROJECT_RULES.md`, а не дописываются в `AGENTS.md` — так ядро никогда не упирается в лимиты инъекции (~24 КБ) и сохраняет валидный `rules_hash`.
+- Опциональный бинарный режим **ALMF** (`pack`/`unpack`/`query`/`stats`/`migrate`) вынесен в [docs/ALMF_SPECIFICATION.md](docs/ALMF_SPECIFICATION.md); для повседневной работы хватает Markdown + `search` + `doctor`.
 
 ## Установка
 
@@ -33,36 +35,43 @@ skills/<имя>/SKILL.md  — повторяемые процедуры
 
 ### Любой другой агент/IDE (Cursor, Windsurf, Cline, Antigravity, Codex, Gemini CLI, Copilot, Kiro, Junie)
 
-1. Скопируй `AGENTS.md` в корень проекта — это весь набор правил, самодостаточный, ~8 КБ.
-2. Если инструмент не читает `AGENTS.md` сам — положи рядом соответствующий указатель из репозитория (`.cursor/rules/living-wiki.md`, `.agents/rules/living-wiki.md`, `.clinerules/living-wiki.md`, `.windsurf/rules/living-wiki.md`, `.qoder/rules/living-wiki.md`, `.kiro/steering/living-wiki.md`, `.junie/guidelines.md`, `.github/copilot-instructions.md`). У Antigravity указатель нужно один раз включить в Settings → Rules («Always On»).
-3. Скажи агенту: «прочитай AGENTS.md и работай по нему». `MEMORY.md` он создаст сам.
+1. Скопируй `AGENTS.md` в корень проекта (единое компактное ядро `v2`, ~14 КБ).
+2. Создай `MEMORY.md` из `templates/MEMORY.md` (**не** копируй рабочий `MEMORY.md` из корня этого репозитория — он относится к разработке самого репо/ALMF).
+3. Если инструмент не читает `AGENTS.md` сам — положи рядом соответствующий указатель (`.cursor/rules/living-wiki.md`, `.agents/rules/living-wiki.md`, `.clinerules`, `.windsurf/rules/living-wiki.md`, `.qoder/rules/living-wiki.md`, `.kiro/steering/living-wiki.md`, `.junie/guidelines.md`, `.github/copilot-instructions.md`). У Antigravity указатель включается в Settings → Rules («Always On»).
+4. При желании скопируй `scripts/living_wiki_cli.py` для команд `doctor`, `check-size`, `skill-index`, `search`.
 
-### Совсем без репозитория
+### Команды CLI
 
-Скопируй содержимое `AGENTS.md` в чат со словами «настрой память по этим правилам».
+```bash
+python scripts/living_wiki_cli.py doctor [--dir PATH] [--profile compact|standard|expanded] [--strict] [--json]
+python scripts/living_wiki_cli.py check-size [FILE] [--profile compact|standard|expanded]
+python scripts/living_wiki_cli.py skill-index [--dir PATH] [--all] [--json]
+python scripts/living_wiki_cli.py search "<запрос>" [--dir PATH] [--limit 10]
+python scripts/living_wiki_cli.py hash --check
+python scripts/living_wiki_cli.py check-pointers
+python scripts/living_wiki_cli.py check-version
+python scripts/living_wiki_cli.py check-json
+```
 
-## Что изменилось
-
-До v1.1 проект строился вокруг Obsidian-вики: страницы `wiki/`, дневник `self/`, `journal/`, `raw/` и `[[wikilinks]]`. На практике это давало десятки файлов на старте и заставляло агента добивать граф ссылками. Теперь всё проще: один `MEMORY.md`, папка `skills/` и один файл правил. Старая схема осталась в истории — она доступна как плагин `living-wiki-legacy-v0.1` (тег `living-wiki--v0.2.0`).
+Опционально (ALMF): `pack`, `unpack`, `query`, `stats`, `migrate` — см. [docs/ALMF_SPECIFICATION.md](docs/ALMF_SPECIFICATION.md).
 
 ## Версия
 
-Версия одна — **v1**, окончательная: подверсий, минорных номеров и параллельных релизов нет, любое улучшение вносится прямо в v1.
+Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.1.0** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы).
 
-Свежесть развёрнутой копии правил определяется не номером, а `rules_hash` во frontmatter `AGENTS.md` — sha256 по `AGENTS.md` и `skills/living-wiki/**`, считается `scripts/rules-hash.sh`, проверяется в CI. Хэши не совпали — копию правил надо обновить; `MEMORY.md` и `skills/` при этом не трогаются.
+Свежесть развёрнутой копии правил определяется `rules_hash` во frontmatter `AGENTS.md` (sha256 по `AGENTS.md` без строки `rules_hash`, CRLF→LF; совпадающий `rules_hash` дублируется в `skills/living-wiki/SKILL.md` и проверяется `check-version` / `doctor`). Автоматическая перезапись `AGENTS.md` запрещена; `MEMORY.md`, `memory/`, `PROJECT_RULES.md` и `skills/` при обновлении правил не трогаются.
 
-`version` в `.claude-plugin/plugin.json` — semver самого пакета; он обязан быть не меньше правила-маркера (`1.0`), потому что Claude Code предлагает обновление только когда эта версия растёт.
+Старая Obsidian-схема (`wiki/`, `self/`, `[[wikilinks]]`) доступна как плагин `living-wiki-legacy-v0.1` (тег `living-wiki--v0.2.0`).
 
-После изменения `version` публикуй GitHub Release вручную: `git tag -a living-wiki--vX.Y.Z <коммит> && git push origin living-wiki--vX.Y.Z`, затем `gh release create`.
-
-## Проверки
+## Проверки (CI)
 
 `.github/workflows/checks.yml` на каждый push/PR прогоняет:
 
-- `scripts/check-rule-pointers.sh` — восемь файлов-указателей не разошлись с `templates/rule-pointer.md`;
-- `scripts/check-version-sync.sh` — маркер версии в `AGENTS.md` и `SKILL.md` совпадает, `plugin.json` не отстаёт;
-- `scripts/rules-hash.sh --check` — `rules_hash` соответствует содержимому слоя правил;
-- `scripts/check-json-valid.sh` — манифесты парсятся как JSON.
+- `scripts/check-rule-pointers.sh` — все 8 файлов-указателей совпадают с `templates/rule-pointer.md`;
+- `scripts/check-version-sync.sh` — синхронность `AGENTS.md` (`v2`), `SKILL.md` (`skill v2`), `rules_hash`, `plugin.json` и `marketplace.json`;
+- `scripts/rules-hash.sh --check` — `rules_hash` соответствует содержимому `AGENTS.md`;
+- `scripts/check-json-valid.sh` — манифесты парсятся как JSON;
+- `python3 -m unittest tests/test_living_wiki.py` — набор модульных и e2e-тестов ядра, CLI и ALMF-интеграции.
 
 ## Лицензия
 

@@ -1,15 +1,15 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "living-wiki",
-  "description": "Живая вики: Obsidian-совместимая база знаний и контур саморазвития на markdown",
+  "description": "Живая память агента: MEMORY.md, холодный слой memory/, PROJECT_RULES.md, скилы с жизненным циклом и обучение на референсах",
   "owner": {
     "name": "timurthenix-glitch"
   },
   "plugins": [
     {
       "name": "living-wiki",
-      "displayName": "Living Wiki (v2.0.0, rules v2 — ALMF engine integration)",
-      "description": "Живая память агента: один MEMORY.md с короткими фактами (лимит 6000 символов, дубликаты и противоречия схлопываются) плюс skills/<имя>/SKILL.md для повторяемых процедур, а также нативный движок ультраплотного сжатия памяти ALMF с семантическим поиском по бюджету токенов. Агент пишет память сам в том же ответе, где факт выяснился. Один файл правил AGENTS.md, версия v2, свежесть копии по rules_hash.",
+      "displayName": "Living Wiki (v2.1.0, rules v2 — study pipeline, doctor & skill lifecycle)",
+      "description": "Живая память агента в единой схеме v2: MEMORY.md (профили 6k/15k/50k), холодный слой memory/, отдельный PROJECT_RULES.md, скилы с kind/status/superseded_by и 3-слойной проверкой, пайплайн обучения Study → IR → Skill, CLI doctor/skill-index/search и опциональный ALMF.",
       "source": "."
     },
     {

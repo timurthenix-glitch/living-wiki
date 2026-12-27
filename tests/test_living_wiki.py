@@ -714,5 +714,223 @@ class TestCheckSizePathResolution(unittest.TestCase):
         self.assertEqual(resolved, cli.ROOT / "templates" / "MEMORY.md")
 
 
+class TestDoctorSkillIndexSearch(unittest.TestCase):
+    """Verifies v2.1.0 doctor, skill-index, search, study template, and unified sync."""
+
+    def test_doctor_passes_strict_on_repo_root(self):
+        """Living Wiki repo itself must pass doctor --strict with 0 errors and 0 warnings."""
+        class Args:
+            dir = str(ROOT)
+            profile = "compact"
+            strict = True
+            json = True
+
+        buf = io.StringIO()
+        with patch("sys.stdout", buf):
+            code = cli.cmd_doctor(Args())
+        data = json.loads(buf.getvalue())
+        self.assertEqual(code, 0, f"doctor --strict failed on repo root: {data}")
+        self.assertEqual(data["errors"], 0)
+        self.assertEqual(data["warnings"], 0)
+
+    def test_doctor_catches_real_project_defects_and_cyrillic_paths(self):
+        """Doctor catches overflow, orphan topics, broken links, >15KB, wikilinks, nested dir, oversized AGENTS, long facts, and bad skills."""
+        with tempfile.TemporaryDirectory(prefix="проект_тест_") as tmp:
+            p = Path(tmp)
+            # Oversized AGENTS.md (>20KB) with wrong hash
+            (p / "AGENTS.md").write_text(
+                "---\nbootstrap_version: v2\nrules_hash: deadbeef\n---\n" + ("П" * 11000),
+                encoding="utf-8",
+            )
+            # Overflow MEMORY.md with broken link, wikilink, long bullet, missing section
+            long_fact = "- " + ("Ф" * 220)
+            mem_body = (
+                "# Память\n\n## О пользователе\n"
+                + long_fact + "\n"
+                + "- Битый указатель — memory/missing.md\n"
+                + "- Запрещённая [[викиссылка]]\n"
+                + "## Проект и стек\n"
+                + "- " + ("А" * 6100) + "\n"
+            )
+            (p / "MEMORY.md").write_text(mem_body, encoding="utf-8")
+
+            # memory/ with orphan, >15KB topic, nested dir
+            mem_dir = p / "memory"
+            mem_dir.mkdir()
+            (mem_dir / "orphan.md").write_text("# Сирота\n- факт\n", encoding="utf-8")
+            (mem_dir / "huge.md").write_text("# Огромный\n" + ("Д" * 16000), encoding="utf-8")
+            (mem_dir / "nested").mkdir()
+
+            # skills/: bad superseded without target, bad kind, active registry valid
+            sk_bad = p / "skills" / "old-proc"
+            sk_bad.mkdir(parents=True)
+            (sk_bad / "SKILL.md").write_text(
+                "---\nname: old-proc\ndescription: Old\nstatus: superseded\nkind: bogus\n---\n# Old\n",
+                encoding="utf-8",
+            )
+
+            sk_reg = p / "skills" / "palette-log"
+            sk_reg.mkdir(parents=True)
+            (sk_reg / "SKILL.md").write_text(
+                "---\nname: palette-log\ndescription: Use when picking palettes.\nupdated: 2026-12-27\nkind: registry\nstatus: active\n---\n"
+                "# Palette Log\n\n## Когда применять\n- Перед рендером.\n\n## Правила\n- Не повторять.\n",
+                encoding="utf-8",
+            )
+
+            # Parallel memory dir
+            (p / "notes").mkdir()
+
+            class Args:
+                dir = str(p)
+                profile = "compact"
+                strict = False
+                json = True
+
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                code = cli.cmd_doctor(Args())
+            data = json.loads(buf.getvalue())
+            codes = {f["code"] for f in data["findings"]}
+
+            self.assertEqual(code, 1)
+            for expected in (
+                "PARALLEL_MEMORY",
+                "AGENTS_TOO_LARGE",
+                "AGENTS_HASH_DRIFT",
+                "MEM_OVERFLOW",
+                "MEM_SECTION_MISSING",
+                "WIKILINK_BANNED",
+                "FACT_TOO_LONG",
+                "BROKEN_MEMORY_LINK",
+                "MEMORY_NESTED_DIR",
+                "TOPIC_TOO_LARGE",
+                "TOPIC_ORPHAN",
+                "SKILL_TRIGGER_MISSING",
+                "SKILL_NO_UPDATED",
+                "SKILL_INVALID_KIND",
+                "SKILL_MISSING_SUPERSEDED_BY",
+            ):
+                self.assertIn(expected, codes, f"Missing expected finding code {expected} in {codes}")
+
+            # Active registry skill should not trigger SKILL_SECTION_MISSING
+            reg_issues = [f for f in data["findings"] if "palette-log" in f["path"] and f["code"] == "SKILL_SECTION_MISSING"]
+            self.assertEqual(reg_issues, [])
+
+    def test_skill_index_filters_inactive_skills(self):
+        """skill-index hides superseded/archived skills unless --all is passed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            for name, status, sup in [
+                ("active-one", "active", ""),
+                ("old-one", "superseded", "active-one"),
+                ("arch-one", "archived", ""),
+            ]:
+                d = p / "skills" / name
+                d.mkdir(parents=True)
+                sup_line = f"superseded_by: {sup}\n" if sup else ""
+                (d / "SKILL.md").write_text(
+                    f"---\nname: {name}\ndescription: Use when testing {name}.\nupdated: 2026-12-27\nstatus: {status}\n{sup_line}---\n# {name}\n",
+                    encoding="utf-8",
+                )
+
+            class ActiveArgs:
+                dir = str(p)
+                all = False
+                json = True
+
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                code = cli.cmd_skill_index(ActiveArgs())
+            self.assertEqual(code, 0)
+            active_items = json.loads(buf.getvalue())
+            self.assertEqual([i["name"] for i in active_items], ["active-one"])
+
+            class AllArgs:
+                dir = str(p)
+                all = True
+                json = True
+
+            buf2 = io.StringIO()
+            with patch("sys.stdout", buf2):
+                code2 = cli.cmd_skill_index(AllArgs())
+            self.assertEqual(code2, 0)
+            all_items = json.loads(buf2.getvalue())
+            self.assertEqual({i["name"] for i in all_items}, {"active-one", "old-one", "arch-one"})
+
+    def test_search_markdown_cyrillic_and_english(self):
+        """search finds matches directly in MEMORY.md, PROJECT_RULES.md, memory/, and active skills."""
+        with tempfile.TemporaryDirectory(prefix="поиск_") as tmp:
+            p = Path(tmp)
+            (p / "MEMORY.md").write_text("# Память\n\n## Грабли\n- Кириллический путь ломает cv2.imread на Windows.\n", encoding="utf-8")
+            (p / "PROJECT_RULES.md").write_text("# Правила\n- Рендер 3440x1440 строго через PIL.\n", encoding="utf-8")
+            (p / "memory").mkdir()
+            (p / "memory" / "audio.md").write_text("# Аудио\n- Целевая громкость -15.5 LUFS.\n", encoding="utf-8")
+            sk_active = p / "skills" / "active-sk"
+            sk_active.mkdir(parents=True)
+            (sk_active / "SKILL.md").write_text(
+                "---\nname: active-sk\ndescription: Use when mastering audio.\nstatus: active\n---\n- Нормализация LUFS.\n",
+                encoding="utf-8",
+            )
+            sk_old = p / "skills" / "old-sk"
+            sk_old.mkdir(parents=True)
+            (sk_old / "SKILL.md").write_text(
+                "---\nname: old-sk\ndescription: Use when old.\nstatus: archived\n---\n- Устаревший LUFS.\n",
+                encoding="utf-8",
+            )
+
+            class Args:
+                dir = str(p)
+                query = "LUFS"
+                limit = 10
+                all = False
+                json = True
+
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                code = cli.cmd_search(Args())
+            self.assertEqual(code, 0)
+            hits = json.loads(buf.getvalue())
+            hit_paths = {h["path"] for h in hits}
+            self.assertIn("memory/audio.md", hit_paths)
+            self.assertIn("skills/active-sk/SKILL.md", hit_paths)
+            self.assertNotIn("skills/old-sk/SKILL.md", hit_paths)
+
+            Args.query = "кириллический путь"
+            buf2 = io.StringIO()
+            with patch("sys.stdout", buf2):
+                code2 = cli.cmd_search(Args())
+            self.assertEqual(code2, 0)
+            hits2 = json.loads(buf2.getvalue())
+            self.assertTrue(any(h["path"] == "MEMORY.md" for h in hits2))
+
+    def test_study_report_and_skill_templates_integrity(self):
+        """templates/study-report.md and templates/skill.md cover study honesty matrix, lifecycle, and 3-layer checks without wikilinks."""
+        study_tpl = (ROOT / "templates" / "study-report.md").read_text(encoding="utf-8")
+        self.assertNotIn("[[", study_tpl)
+        self.assertNotIn("]]", study_tpl)
+        for token in ("Tier 1", "Tier 2", "Tier 3", "measured", "visual/audio", "transcript-only", "unknown", "blast radius"):
+            self.assertIn(token, study_tpl)
+
+        skill_tpl = (ROOT / "templates" / "skill.md").read_text(encoding="utf-8")
+        for token in ("kind:", "status:", "superseded_by", "Авто-гейт", "Визуальный/сенсорный", "Регрессия из «Грабли»", "Blast radius"):
+            self.assertIn(token, skill_tpl)
+
+    def test_agents_skill_hash_and_marketplace_sync(self):
+        """AGENTS.md stays compact (<16KB) and matches SKILL.md rules_hash and marketplace.json version."""
+        agents_bytes = (ROOT / "AGENTS.md").read_bytes()
+        self.assertLess(len(agents_bytes), cli.AGENTS_WARN_BYTES)
+
+        stored_hash, computed_hash = cli._compute_agents_hash(ROOT / "AGENTS.md")
+        self.assertEqual(stored_hash, computed_hash)
+
+        skill_meta, _ = cli._parse_frontmatter((ROOT / "skills" / "living-wiki" / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(skill_meta.get("rules_hash"), stored_hash)
+
+        plugin_ver = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+        mp = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        lw_entry = next(p for p in mp["plugins"] if p["name"] == "living-wiki")
+        self.assertIn(f"v{plugin_ver}", lw_entry["displayName"])
+
+
 if __name__ == "__main__":
     unittest.main()
