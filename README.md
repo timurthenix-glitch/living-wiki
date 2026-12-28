@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/hero.svg" width="100%" alt="LIVING WIKI v2.3.0 — 90s Win98 / CRT Edition" />
+  <img src="./assets/hero-90s.svg" width="100%" alt="LIVING WIKI v2.3.0 — 90s Win98 / CRT Edition" />
 </p>
 
 <p align="center">
@@ -64,13 +64,13 @@ rm -rf /tmp/lw
 </details>
 
 <p align="center">
-  <img src="./assets/divider.svg" width="100%" alt="" />
+  <img src="./assets/divider-90s.svg" width="100%" alt="" />
 </p>
 
 ## Архитектура
 
 <p align="center">
-  <img src="./assets/architecture.svg" width="100%" alt="Living Wiki Memory and Learning Pipeline" />
+  <img src="./assets/architecture-90s.svg" width="100%" alt="Living Wiki Memory and Learning Pipeline" />
 </p>
 
 ---
@@ -78,7 +78,7 @@ rm -rf /tmp/lw
 ## Живое демо (MS-DOS Prompt)
 
 <p align="center">
-  <img src="./assets/demo.webp" width="100%" alt="Windows 98 MS-DOS Prompt demo: install, constants, doctor, check-upstream" />
+  <img src="./assets/demo-90s.webp" width="100%" alt="Windows 98 MS-DOS Prompt demo: install, constants, doctor, check-upstream" />
 </p>
 
 ---
@@ -87,17 +87,17 @@ rm -rf /tmp/lw
 
 <table>
   <tr>
-    <td width="50%"><img src="./assets/card-constants.svg" width="100%" alt="Константы вместо логов" /></td>
-    <td width="50%"><img src="./assets/card-study.svg" width="100%" alt="Study to IR to Skill" /></td>
+    <td width="50%"><img src="./assets/card-constants-90s.svg" width="100%" alt="Константы вместо логов" /></td>
+    <td width="50%"><img src="./assets/card-study-90s.svg" width="100%" alt="Study to IR to Skill" /></td>
   </tr>
   <tr>
-    <td width="50%"><img src="./assets/card-search.svg" width="100%" alt="3-шаговый поиск без демона" /></td>
-    <td width="50%"><img src="./assets/card-caveman.svg" width="100%" alt="Встроенный caveman и авто-чек" /></td>
+    <td width="50%"><img src="./assets/card-search-90s.svg" width="100%" alt="3-шаговый поиск без демона" /></td>
+    <td width="50%"><img src="./assets/card-caveman-90s.svg" width="100%" alt="Встроенный caveman и авто-чек" /></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="./assets/divider.svg" width="100%" alt="" />
+  <img src="./assets/divider-90s.svg" width="100%" alt="" />
 </p>
 
 ## Структура проекта после установки
