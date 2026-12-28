@@ -1,120 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 370" width="1200" height="370" role="img" aria-label="Living Wiki Architecture Flow: Dialogue and Corpus to Constants, Cold Memory, Skills, and Doctor">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 385" width="1200" height="385" role="img" aria-label="90s Blueprint Pipeline: Input to Compile to Layers to Guard">
   <defs>
     <style>
-      .bg { fill: #07090f; }
-      .panel { fill: #0c1220; stroke: #22314a; }
-      .panel-accent-blue { fill: #0b1a2d; stroke: #0284c7; }
-      .panel-accent-green { fill: #0a1f1a; stroke: #16a34a; }
-      .panel-accent-violet { fill: #15142d; stroke: #6366f1; }
-      .hdr { fill: #f8fafc; }
-      .lbl { fill: #e2e8f0; }
-      .sub { fill: #94a3b8; }
-      .sec { fill: #64748b; }
-      .wire { fill: none; stroke: #334155; stroke-width: 1.8; stroke-dasharray: 5 5; }
-      .guard-bg { fill: #0a101d; stroke: #1e293b; }
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
-      .mono { font-family: "Cascadia Code", Consolas, Menlo, monospace; }
-
-      @media (prefers-color-scheme: light) {
-        .bg { fill: #f8fafc; }
-        .panel { fill: #ffffff; stroke: #cbd5e1; }
-        .panel-accent-blue { fill: #f0f9ff; stroke: #0284c7; }
-        .panel-accent-green { fill: #ecfdf5; stroke: #059669; }
-        .panel-accent-violet { fill: #eef2ff; stroke: #4f46e5; }
-        .hdr { fill: #0f172a; }
-        .lbl { fill: #1e293b; }
-        .sub { fill: #475569; }
-        .sec { fill: #64748b; }
-        .wire { stroke: #94a3b8; }
-        .guard-bg { fill: #f1f5f9; stroke: #cbd5e1; }
-      }
-      @keyframes dashFlow { to { stroke-dashoffset: -20; } }
-      .flow { animation: dashFlow 1.6s linear infinite; }
+      .mono { font-family: "Cascadia Mono", "Courier New", Consolas, monospace; }
+      .ui { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+      .px { shape-rendering: crispEdges; }
+      @keyframes dash { to { stroke-dashoffset: -16; } }
+      .wire { fill: none; stroke-width: 2.5; stroke-dasharray: 6 4; animation: dash 1.2s linear infinite; }
     </style>
-    <filter id="dotGlow" x="-80%" y="-80%" width="260%" height="260%">
-      <feGaussianBlur stdDeviation="3" result="g"/>
-      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
+    <linearGradient id="tBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000080"/>
+      <stop offset="100%" stop-color="#1084d0"/>
+    </linearGradient>
+    <linearGradient id="tMag" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#800080"/>
+      <stop offset="100%" stop-color="#ff00aa"/>
+    </linearGradient>
+    <linearGradient id="tGrn" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#004d00"/>
+      <stop offset="100%" stop-color="#00a844"/>
+    </linearGradient>
+    <pattern id="bpGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0 L0 0 0 24" fill="none" stroke="#00ffff" stroke-opacity="0.10" stroke-width="1"/>
+    </pattern>
   </defs>
 
-  <rect width="1200" height="370" rx="20" class="bg" stroke="#24324c" stroke-width="1"/>
-  <text x="40" y="42" class="mono sec" font-size="11.5" font-weight="700" letter-spacing="1.6">MEMORY &amp; LEARNING PIPELINE · ZERO DAEMON</text>
-  <text x="40" y="70" class="sans hdr" font-size="24" font-weight="700">Из диалога и референсов — в проверяемые константы и отдельные скилы</text>
+  <!-- Deep blueprint navy background -->
+  <rect width="1200" height="385" fill="#05001c" stroke="#00ffff" stroke-width="3" class="px"/>
+  <rect width="1200" height="385" fill="url(#bpGrid)"/>
 
-  <!-- Connection paths -->
-  <path d="M270 144 C320 144, 330 144, 382 144" class="wire flow"/>
-  <path d="M270 236 C320 236, 330 236, 382 236" class="wire flow"/>
-  <path d="M688 134 C740 134, 750 120, 804 120" class="wire flow"/>
-  <path d="M688 158 C740 158, 750 184, 804 184" class="wire flow"/>
-  <path d="M688 236 C740 236, 750 248, 804 248" class="wire flow"/>
+  <!-- Header bar -->
+  <rect x="3" y="3" width="1194" height="32" fill="url(#tBar)" class="px"/>
+  <text x="18" y="24" class="mono" font-size="14" font-weight="700" fill="#ffff00">SYSTEM_FLOW.BMP — Архитектура памяти и обучения (Norton / Win98 Blueprint)</text>
+  <text x="1182" y="24" text-anchor="end" class="mono" font-size="12" fill="#00ffff">[PURE MD]</text>
 
-  <!-- Animated glowing packets (inline path for universal SVG viewer compatibility) -->
-  <circle cx="270" cy="144" r="4.5" fill="#38bdf8" filter="url(#dotGlow)">
-    <animateMotion dur="2.1s" repeatCount="indefinite" path="M0,0 C50,0 60,0 112,0"/>
-  </circle>
-  <circle cx="270" cy="236" r="4.5" fill="#818cf8" filter="url(#dotGlow)">
-    <animateMotion dur="2.5s" begin="0.4s" repeatCount="indefinite" path="M0,0 C50,0 60,0 112,0"/>
-  </circle>
-  <circle cx="688" cy="134" r="4.2" fill="#4ade80" filter="url(#dotGlow)">
-    <animateMotion dur="2.2s" begin="0.2s" repeatCount="indefinite" path="M0,0 C52,0 62,-14 116,-14"/>
-  </circle>
-  <circle cx="688" cy="158" r="4.2" fill="#38bdf8" filter="url(#dotGlow)">
-    <animateMotion dur="2.6s" begin="0.7s" repeatCount="indefinite" path="M0,0 C52,0 62,26 116,26"/>
-  </circle>
-  <circle cx="688" cy="236" r="4.2" fill="#a78bfa" filter="url(#dotGlow)">
-    <animateMotion dur="2.4s" begin="0.5s" repeatCount="indefinite" path="M0,0 C52,0 62,12 116,12"/>
-  </circle>
+  <!-- Wires -->
+  <path d="M280 135 L390 135" stroke="#00ffff" class="wire"/>
+  <path d="M280 238 L390 238" stroke="#ff00ff" class="wire"/>
+  <path d="M694 128 C744 128, 750 112, 800 112" stroke="#00ff66" class="wire"/>
+  <path d="M694 150 C744 150, 750 184, 800 184" stroke="#00ffff" class="wire"/>
+  <path d="M694 238 C744 238, 750 256, 800 256" stroke="#ff00ff" class="wire"/>
 
-  <!-- Column 1: Inputs -->
-  <text x="40" y="102" class="mono sec" font-size="11" font-weight="700">1. ВХОД</text>
-  <rect x="40" y="114" width="230" height="62" rx="12" class="panel" stroke-width="1.3"/>
-  <circle cx="62" cy="145" r="5" fill="#38bdf8"/>
-  <text x="78" y="141" class="sans lbl" font-size="14" font-weight="700">Диалог и правки</text>
-  <text x="78" y="161" class="mono sub" font-size="11">решения · баги · пороги</text>
+  <!-- Moving 8-bit square packets (inline path!) -->
+  <rect x="275" y="130" width="10" height="10" fill="#00ffff" class="px">
+    <animateMotion dur="2s" repeatCount="indefinite" path="M0,0 L110,0"/>
+  </rect>
+  <rect x="275" y="233" width="10" height="10" fill="#ff00ff" class="px">
+    <animateMotion dur="2.4s" begin="0.3s" repeatCount="indefinite" path="M0,0 L110,0"/>
+  </rect>
+  <rect x="689" y="123" width="9" height="9" fill="#00ff66" class="px">
+    <animateMotion dur="2.1s" begin="0.2s" repeatCount="indefinite" path="M0,0 C50,0 56,-16 106,-16"/>
+  </rect>
+  <rect x="689" y="145" width="9" height="9" fill="#00ffff" class="px">
+    <animateMotion dur="2.5s" begin="0.5s" repeatCount="indefinite" path="M0,0 C50,0 56,34 106,34"/>
+  </rect>
+  <rect x="689" y="233" width="9" height="9" fill="#ffff00" class="px">
+    <animateMotion dur="2.2s" begin="0.4s" repeatCount="indefinite" path="M0,0 C50,0 56,18 106,18"/>
+  </rect>
 
-  <rect x="40" y="206" width="230" height="62" rx="12" class="panel" stroke-width="1.3"/>
-  <circle cx="62" cy="237" r="5" fill="#818cf8"/>
-  <text x="78" y="233" class="sans lbl" font-size="14" font-weight="700">Корпус референсов</text>
-  <text x="78" y="253" class="mono sub" font-size="11">видео · пресеты · доки</text>
+  <!-- Col 1: Inputs -->
+  <text x="44" y="76" class="mono" font-size="12" font-weight="700" fill="#ffff00">&gt;&gt; 1. INPUT</text>
 
-  <!-- Column 2: Engines -->
-  <text x="382" y="102" class="mono sec" font-size="11" font-weight="700">2. КОМПИЛЯЦИЯ</text>
-  <rect x="382" y="114" width="306" height="62" rx="12" class="panel-accent-blue" stroke-width="1.4"/>
-  <text x="404" y="141" class="sans lbl" font-size="14.5" font-weight="700">Compile-on-Save + Propagate</text>
-  <text x="404" y="161" class="mono sub" font-size="11">[default] key = value [scope] · search</text>
-
-  <rect x="382" y="206" width="306" height="62" rx="12" class="panel-accent-violet" stroke-width="1.4"/>
-  <text x="404" y="233" class="sans lbl" font-size="14.5" font-weight="700">Study → IR → Skill</text>
-  <text x="404" y="253" class="mono sub" font-size="11">SHA-256 · Tier 1/2/3 · анти-паттерны</text>
-
-  <!-- Column 3: Storage layers -->
-  <text x="804" y="88" class="mono sec" font-size="11" font-weight="700">3. СЛОИ ПАМЯТИ (GIT / MD)</text>
-  <rect x="804" y="96" width="356" height="48" rx="11" class="panel-accent-green" stroke-width="1.4"/>
-  <text x="824" y="125" class="mono lbl" font-size="13" font-weight="700">MEMORY.md</text>
-  <text x="932" y="125" class="sans sub" font-size="12.5">горячий слой · ≤6k · без логов</text>
-
-  <rect x="804" y="158" width="356" height="48" rx="11" class="panel" stroke-width="1.3"/>
-  <text x="824" y="187" class="mono lbl" font-size="13" font-weight="700">memory/*.md</text>
-  <text x="944" y="187" class="sans sub" font-size="12.5">аудиты · замеры · ≤15 КБ</text>
-
-  <rect x="804" y="220" width="356" height="48" rx="11" class="panel-accent-violet" stroke-width="1.3"/>
-  <text x="824" y="249" class="mono lbl" font-size="13" font-weight="700">skills/*/SKILL.md</text>
-  <text x="974" y="249" class="sans sub" font-size="12.5">1 новый стиль = 1 скил</text>
-
-  <!-- Bottom guard bar -->
-  <rect x="40" y="298" width="1120" height="46" rx="12" class="guard-bg" stroke-width="1.2"/>
-  <g transform="translate(64, 326)" class="mono" font-size="12.5" font-weight="600">
-    <circle cx="0" cy="-4" r="4" fill="#22c55e"/>
-    <text x="14" y="0" class="lbl">doctor --strict</text>
-    <text x="150" y="0" class="sec">·</text>
-    <text x="172" y="0" class="lbl">constants --export-json</text>
-    <text x="382" y="0" class="sec">·</text>
-    <text x="404" y="0" class="lbl">search --compact → slice</text>
-    <text x="634" y="0" class="sec">·</text>
-    <text x="656" y="0" class="lbl">skill-index</text>
-    <text x="768" y="0" class="sec">·</text>
-    <text x="790" y="0" fill="#38bdf8">check-upstream (7d)</text>
-    <text x="972" y="0" class="sec">·</text>
-    <text x="994" y="0" fill="#4ade80">0 daemons</text>
+  <g transform="translate(44, 92)" class="px">
+    <rect x="6" y="6" width="236" height="84" fill="#000" fill-opacity="0.7"/>
+    <rect width="236" height="84" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="228" height="22" fill="url(#tBar)"/>
+    <text x="12" y="19" class="mono" font-size="11.5" font-weight="700" fill="#fff">CHAT_LOG.TXT</text>
+    <text x="12" y="48" class="ui" font-size="14" font-weight="700" fill="#000">Диалог и правки</text>
+    <text x="12" y="68" class="mono" font-size="11.5" fill="#000080">решения · баги · пороги</text>
   </g>
+
+  <g transform="translate(44, 196)" class="px">
+    <rect x="6" y="6" width="236" height="84" fill="#000" fill-opacity="0.7"/>
+    <rect width="236" height="84" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="228" height="22" fill="url(#tMag)"/>
+    <text x="12" y="19" class="mono" font-size="11.5" font-weight="700" fill="#fff">CORPUS_DIR\</text>
+    <text x="12" y="48" class="ui" font-size="14" font-weight="700" fill="#000">Референсы и доки</text>
+    <text x="12" y="68" class="mono" font-size="11.5" fill="#4b0082">видео · пресеты · код</text>
+  </g>
+
+  <!-- Col 2: Compile -->
+  <text x="390" y="76" class="mono" font-size="12" font-weight="700" fill="#00ffff">&gt;&gt; 2. COMPILE</text>
+
+  <g transform="translate(390, 92)" class="px">
+    <rect x="6" y="6" width="304" height="84" fill="#000" fill-opacity="0.7"/>
+    <rect width="304" height="84" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="296" height="22" fill="url(#tBar)"/>
+    <text x="12" y="19" class="mono" font-size="11.5" font-weight="700" fill="#ffff00">COMPILE.EXE</text>
+    <text x="12" y="48" class="ui" font-size="14" font-weight="700" fill="#000">Compile-on-Save + Propagate</text>
+    <text x="12" y="68" class="mono" font-size="11" fill="#000080">[default] key=val [scope] · search</text>
+  </g>
+
+  <g transform="translate(390, 196)" class="px">
+    <rect x="6" y="6" width="304" height="84" fill="#000" fill-opacity="0.7"/>
+    <rect width="304" height="84" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="296" height="22" fill="url(#tMag)"/>
+    <text x="12" y="19" class="mono" font-size="11.5" font-weight="700" fill="#00ffff">STUDY_IR.DLL</text>
+    <text x="12" y="48" class="ui" font-size="14" font-weight="700" fill="#000">Study -&gt; IR -&gt; Skill</text>
+    <text x="12" y="68" class="mono" font-size="11" fill="#4b0082">SHA-256 · Tier 1/2/3 · анти-паттерны</text>
+  </g>
+
+  <!-- Col 3: Output Storage -->
+  <text x="800" y="72" class="mono" font-size="12" font-weight="700" fill="#00ff66">&gt;&gt; 3. STORAGE (GIT)</text>
+
+  <g transform="translate(800, 82)" class="px">
+    <rect x="5" y="5" width="356" height="58" fill="#000" fill-opacity="0.7"/>
+    <rect width="356" height="58" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="348" height="20" fill="url(#tGrn)"/>
+    <text x="10" y="18" class="mono" font-size="11" font-weight="700" fill="#ffff00">MEMORY.MD  [HOT &lt;= 6000 CHARS]</text>
+    <text x="12" y="46" class="mono" font-size="12" font-weight="700" fill="#000">Константы [default] · без логов</text>
+  </g>
+
+  <g transform="translate(800, 154)" class="px">
+    <rect x="5" y="5" width="356" height="58" fill="#000" fill-opacity="0.7"/>
+    <rect width="356" height="58" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="348" height="20" fill="url(#tBar)"/>
+    <text x="10" y="18" class="mono" font-size="11" font-weight="700" fill="#00ffff">MEMORY\*.MD  [COLD &lt;= 15 KB]</text>
+    <text x="12" y="46" class="mono" font-size="12" font-weight="700" fill="#000">Аудиты · замеры · паспорта</text>
+  </g>
+
+  <g transform="translate(800, 226)" class="px">
+    <rect x="5" y="5" width="356" height="58" fill="#000" fill-opacity="0.7"/>
+    <rect width="356" height="58" fill="#c0c0c0" stroke="#fff" stroke-width="2"/>
+    <rect x="4" y="4" width="348" height="20" fill="url(#tMag)"/>
+    <text x="10" y="18" class="mono" font-size="11" font-weight="700" fill="#ffff00">SKILLS\*\SKILL.MD</text>
+    <text x="12" y="46" class="mono" font-size="12" font-weight="700" fill="#000">1 новый стиль = 1 отдельный скил</text>
+  </g>
+
+  <!-- Bottom DOS status bar -->
+  <rect x="44" y="314" width="1112" height="44" fill="#001400" stroke="#00ff66" stroke-width="2" class="px"/>
+  <text x="64" y="341" class="mono" font-size="13" font-weight="700" fill="#00ff66">
+    C:\GUARD&gt; doctor --strict  |  constants --export-json  |  search --compact -&gt; slice  |  check-upstream (7d)  |  OK
+  </text>
 </svg>

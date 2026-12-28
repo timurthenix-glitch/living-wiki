@@ -1,37 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 212" width="580" height="212" role="img" aria-label="Progressive 3-step search without daemon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 218" width="580" height="218" role="img" aria-label="FIND3.COM — 3-Step Zero-Daemon Search">
   <defs>
     <style>
-      .bg { fill: #0c1220; stroke: #24324c; }
-      .track { fill: #172236; }
-      .title { fill: #f8fafc; }
-      .sub { fill: #94a3b8; }
-      .lbl { fill: #cbd5e1; }
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
-      .mono { font-family: "Cascadia Code", Consolas, Menlo, monospace; }
-      @media (prefers-color-scheme: light) {
-        .bg { fill: #ffffff; stroke: #cbd5e1; }
-        .track { fill: #e2e8f0; }
-        .title { fill: #0f172a; }
-        .sub { fill: #475569; }
-        .lbl { fill: #334155; }
-      }
-      @keyframes grow { 0%,100% { width: 58px; } 50% { width: 78px; } }
-      .compact-bar { animation: grow 3.6s ease-in-out infinite; }
+      .mono { font-family: "Cascadia Mono", "Courier New", Consolas, monospace; }
+      .ui { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+      .px { shape-rendering: crispEdges; }
+      @keyframes pulseBar { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
+      .pb { animation: pulseBar 1.4s steps(2,end) infinite; }
     </style>
+    <linearGradient id="cb3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#008080"/><stop offset="100%" stop-color="#00b4d8"/>
+    </linearGradient>
   </defs>
-  <rect x="1" y="1" width="578" height="210" rx="18" class="bg" stroke-width="1.3"/>
-  <rect x="26" y="24" width="38" height="38" rx="10" fill="#082f49" stroke="#38bdf8" stroke-opacity="0.7"/>
-  <text x="45" y="49" text-anchor="middle" class="mono" fill="#38bdf8" font-size="17" font-weight="700">?</text>
-  <text x="78" y="42" class="sans title" font-size="19" font-weight="700">3-шаговый поиск без демона</text>
-  <text x="78" y="61" class="sans sub" font-size="12.5">Ни Node, ни Bun, ни SQLite — чистый stdlib Python</text>
+  <rect x="6" y="6" width="570" height="208" fill="#000" fill-opacity="0.6" class="px"/>
+  <rect width="570" height="208" fill="#c0c0c0" stroke="#fff" stroke-width="3" class="px"/>
+  <path d="M570,0 L570,208 L0,208" stroke="#404040" stroke-width="3" fill="none" class="px"/>
+  <rect x="5" y="5" width="560" height="28" fill="url(#cb3)" class="px"/>
+  <text x="14" y="24" class="mono" font-size="13" font-weight="700" fill="#fff">FIND_3STEP.COM — No Daemon Search</text>
+  <rect x="540" y="9" width="20" height="20" fill="#c0c0c0" stroke="#404040" stroke-width="1.5" class="px"/>
+  <text x="550" y="24" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#000">×</text>
 
-  <text x="26" y="106" class="mono lbl" font-size="12">Full file dump</text>
-  <rect x="166" y="93" width="388" height="18" rx="6" class="track"/>
-  <rect x="166" y="93" width="368" height="18" rx="6" fill="#475569"/>
+  <text x="18" y="58" class="ui" font-size="18" font-weight="700" fill="#004d4d">3-шаговый поиск без демона</text>
+  <text x="18" y="77" class="ui" font-size="12.5" fill="#202020">Ни Node, ни Bun, ни SQLite — только stdlib Python</text>
 
-  <text x="26" y="140" class="mono" fill="#38bdf8" font-size="12" font-weight="700">search --compact</text>
-  <rect x="166" y="127" width="388" height="18" rx="6" class="track"/>
-  <rect x="166" y="127" width="66" height="18" rx="6" fill="#38bdf8" class="compact-bar"/>
+  <!-- Classic Win95 segmented progress bars -->
+  <rect x="16" y="90" width="538" height="100" fill="#dfdfdf" stroke="#808080" stroke-width="2" class="px"/>
+  <text x="30" y="118" class="mono" font-size="12" font-weight="700" fill="#000">FULL DUMP:</text>
+  <rect x="136" y="103" width="398" height="20" fill="#fff" stroke="#404040" stroke-width="1.5"/>
+  <g fill="#808080">
+    <rect x="140" y="106" width="16" height="14"/><rect x="160" y="106" width="16" height="14"/>
+    <rect x="180" y="106" width="16" height="14"/><rect x="200" y="106" width="16" height="14"/>
+    <rect x="220" y="106" width="16" height="14"/><rect x="240" y="106" width="16" height="14"/>
+    <rect x="260" y="106" width="16" height="14"/><rect x="280" y="106" width="16" height="14"/>
+    <rect x="300" y="106" width="16" height="14"/><rect x="320" y="106" width="16" height="14"/>
+    <rect x="340" y="106" width="16" height="14"/><rect x="360" y="106" width="16" height="14"/>
+    <rect x="380" y="106" width="16" height="14"/><rect x="400" y="106" width="16" height="14"/>
+    <rect x="420" y="106" width="16" height="14"/><rect x="440" y="106" width="16" height="14"/>
+    <rect x="460" y="106" width="16" height="14"/><rect x="480" y="106" width="16" height="14"/>
+    <rect x="500" y="106" width="16" height="14"/>
+  </g>
 
-  <text x="26" y="176" class="mono sub" font-size="12">search --type pitfall  →  slice &lt;file&gt; &lt;line&gt; --context 5</text>
+  <text x="30" y="148" class="mono" font-size="12" font-weight="700" fill="#000080">COMPACT:</text>
+  <rect x="136" y="133" width="398" height="20" fill="#fff" stroke="#404040" stroke-width="1.5"/>
+  <g fill="#000080" class="pb">
+    <rect x="140" y="136" width="16" height="14"/><rect x="160" y="136" width="16" height="14"/>
+    <rect x="180" y="136" width="16" height="14"/>
+  </g>
+  <text x="30" y="176" class="mono" font-size="11.5" font-weight="700" fill="#004d4d">search --compact --type pitfall -&gt; slice &lt;f&gt; &lt;l&gt;</text>
 </svg>

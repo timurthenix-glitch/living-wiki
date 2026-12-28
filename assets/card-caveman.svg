@@ -1,33 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 212" width="580" height="212" role="img" aria-label="Built-in caveman with weekly silent update">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 218" width="580" height="218" role="img" aria-label="CAVEMAN.SYS — Weekly Auto-Check">
   <defs>
     <style>
-      .bg { fill: #0c1220; stroke: #24324c; }
-      .box { fill: #080d18; stroke: #1e293b; }
-      .title { fill: #f8fafc; }
-      .sub { fill: #94a3b8; }
-      .green { fill: #4ade80; }
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
-      .mono { font-family: "Cascadia Code", Consolas, Menlo, monospace; }
-      @media (prefers-color-scheme: light) {
-        .bg { fill: #ffffff; stroke: #cbd5e1; }
-        .box { fill: #0f172a; stroke: #334155; }
-        .title { fill: #0f172a; }
-        .sub { fill: #475569; }
-      }
-      @keyframes ping { 0% { r: 7; opacity: 0.9; } 100% { r: 18; opacity: 0; } }
-      .ping-ring { animation: ping 2.4s ease-out infinite; }
+      .mono { font-family: "Cascadia Mono", "Courier New", Consolas, monospace; }
+      .ui { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+      .px { shape-rendering: crispEdges; }
+      @keyframes led { 0%,49% { fill: #00ff00; } 50%,100% { fill: #006600; } }
+      .led-dot { animation: led 1.2s steps(1,end) infinite; }
     </style>
+    <linearGradient id="cb4" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#004d00"/><stop offset="100%" stop-color="#00a844"/>
+    </linearGradient>
   </defs>
-  <rect x="1" y="1" width="578" height="210" rx="18" class="bg" stroke-width="1.3"/>
-  <rect x="26" y="24" width="38" height="38" rx="10" fill="#172554" stroke="#60a5fa" stroke-opacity="0.7"/>
-  <text x="45" y="48" text-anchor="middle" class="mono" fill="#93c5fd" font-size="14" font-weight="700">7d</text>
-  <text x="78" y="42" class="sans title" font-size="19" font-weight="700">Встроенный caveman + авто-чек</text>
-  <text x="78" y="61" class="sans sub" font-size="12.5">Тихая проверка upstream раз в неделю, pin по SHA</text>
+  <rect x="6" y="6" width="570" height="208" fill="#000" fill-opacity="0.6" class="px"/>
+  <rect width="570" height="208" fill="#c0c0c0" stroke="#fff" stroke-width="3" class="px"/>
+  <path d="M570,0 L570,208 L0,208" stroke="#404040" stroke-width="3" fill="none" class="px"/>
+  <rect x="5" y="5" width="560" height="28" fill="url(#cb4)" class="px"/>
+  <text x="14" y="24" class="mono" font-size="13" font-weight="700" fill="#ffff00">CAVEMAN.SYS — 7-Day Auto-Sync</text>
+  <rect x="540" y="9" width="20" height="20" fill="#c0c0c0" stroke="#404040" stroke-width="1.5" class="px"/>
+  <text x="550" y="24" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#000">×</text>
 
-  <rect x="26" y="84" width="528" height="102" rx="12" class="box" stroke-width="1"/>
-  <circle cx="54" cy="116" r="10" fill="none" stroke="#22c55e" stroke-width="1.5" class="ping-ring"/>
-  <circle cx="54" cy="116" r="5" fill="#22c55e"/>
-  <text x="78" y="121" class="mono green" font-size="13" font-weight="600">JuliusBrussee/caveman · v5.1.0 · Apache-2.0</text>
-  <text x="46" y="149" class="mono" fill="#cbd5e1" font-size="11.5">check-upstream --quiet --update  # 0 output if current</text>
-  <text x="46" y="172" class="mono" fill="#64748b" font-size="11.5">offline-safe · 6h backoff · cache in .cache/ (gitignored)</text>
+  <text x="18" y="58" class="ui" font-size="18" font-weight="700" fill="#004d00">Встроенный caveman + авто-чек</text>
+  <text x="18" y="77" class="ui" font-size="12.5" fill="#202020">Тихая проверка upstream раз в неделю, pin по SHA</text>
+
+  <rect x="16" y="90" width="538" height="100" fill="#001200" stroke="#404040" stroke-width="2.5" class="px"/>
+  <rect x="30" y="109" width="12" height="12" fill="#00ff00" stroke="#005500" stroke-width="1" class="led-dot"/>
+  <text x="52" y="120" class="mono" font-size="13" font-weight="700" fill="#00ff66">ONLINE · JuliusBrussee/caveman · v5.1.0</text>
+  <text x="30" y="147" class="mono" font-size="11.5" fill="#ffff66">check-upstream --quiet --update  # silent if ok</text>
+  <text x="30" y="173" class="mono" font-size="11.5" fill="#00ffff">Apache-2.0 · 6h offline backoff · .cache/</text>
 </svg>

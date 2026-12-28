@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 50" width="1200" height="50" role="img" aria-label="88x31 Classic Web 1.0 Buttons">
+  <defs>
+    <style>
+      .px { shape-rendering: crispEdges; }
+      .btxt { font-family: "Courier New", Consolas, monospace; font-weight: 700; }
+    </style>
+  </defs>
+  <g transform="translate(114, 7)" class="px">
+    <!-- 1: v2.3.0 -->
+    <g transform="translate(0,0)">
+      <rect width="150" height="36" fill="#000080" stroke="#c0c0c0" stroke-width="2"/>
+      <rect x="3" y="3" width="144" height="30" fill="none" stroke="#00ffff" stroke-width="1"/>
+      <text x="75" y="23" text-anchor="middle" class="btxt" font-size="13" fill="#ffff00">★ VER 2.3.0 ★</text>
+    </g>
+    <!-- 2: RULES v2 -->
+    <g transform="translate(164,0)">
+      <rect width="150" height="36" fill="#4b0082" stroke="#c0c0c0" stroke-width="2"/>
+      <rect x="3" y="3" width="144" height="30" fill="none" stroke="#ff00ff" stroke-width="1"/>
+      <text x="75" y="23" text-anchor="middle" class="btxt" font-size="13" fill="#00ffff">RULES :: v2</text>
+    </g>
+    <!-- 3: NO DAEMON -->
+    <g transform="translate(328,0)">
+      <rect width="150" height="36" fill="#003300" stroke="#c0c0c0" stroke-width="2"/>
+      <rect x="3" y="3" width="144" height="30" fill="none" stroke="#00ff66" stroke-width="1"/>
+      <text x="75" y="23" text-anchor="middle" class="btxt" font-size="13" fill="#00ff66">NO DAEMON!</text>
+    </g>
+    <!-- 4: 43/43 OK -->
+    <g transform="translate(492,0)">
+      <rect width="150" height="36" fill="#001a00" stroke="#c0c0c0" stroke-width="2"/>
+      <rect x="3" y="3" width="144" height="30" fill="none" stroke="#ffff00" stroke-width="1"/>
+      <text x="75" y="23" text-anchor="middle" class="btxt" font-size="13" fill="#ffffff">TESTS 43/43</text>
+    </g>
+    <!-- 5: CAVEMAN 5.1 -->
+    <g transform="translate(656,0)">
+      <rect width="150" height="36" fill="#800040" stroke="#c0c0c0" stroke-width="2"/>
+      <rect x="3" y="3" width="144" height="30" fill="none" stroke="#ffff00" stroke-width="1"/>
+      <text x="75" y="23" text-anchor="middle" class="btxt" font-size="13" fill="#ffff00">CAVEMAN 5.1</text>
+    </g>
+    <!-- 6: MIT FREE -->
+    <g transform="translate(820,0)">
+      <rect width="150" height="36" fill="#c0c0c0" stroke="#ffffff" stroke-width="2"/>
+      <path d="M150,0 L150,36 L0,36" stroke="#404040" stroke-width="2" fill="none"/>
+      <text x="75" y="23" text-anchor="middle" class="btxt" font-size="13" fill="#000080">MIT FREEWARE</text>
+    </g>
+  </g>
+</svg>

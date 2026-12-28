@@ -1,32 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 212" width="580" height="212" role="img" aria-label="Constants over Logs">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 218" width="580" height="218" role="img" aria-label="CONSTANTS.EXE — Constants over Logs">
   <defs>
     <style>
-      .bg { fill: #0c1220; stroke: #24324c; }
-      .box { fill: #080d18; stroke: #1e293b; }
-      .title { fill: #f8fafc; }
-      .sub { fill: #94a3b8; }
-      .bad { fill: #f87171; }
-      .good { fill: #4ade80; }
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
-      .mono { font-family: "Cascadia Code", Consolas, Menlo, monospace; }
-      @media (prefers-color-scheme: light) {
-        .bg { fill: #ffffff; stroke: #cbd5e1; }
-        .box { fill: #0f172a; stroke: #334155; }
-        .title { fill: #0f172a; }
-        .sub { fill: #475569; }
-      }
-      @keyframes pop { 0%,100% { opacity: 0.72; } 50% { opacity: 1; } }
-      .ok-glow { animation: pop 2.6s ease-in-out infinite; }
+      .mono { font-family: "Cascadia Mono", "Courier New", Consolas, monospace; }
+      .ui { font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+      .px { shape-rendering: crispEdges; }
+      @keyframes blink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0.4; } }
+      .ok { animation: blink 1.8s steps(1,end) infinite; }
     </style>
+    <linearGradient id="cb1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000080"/><stop offset="100%" stop-color="#1084d0"/>
+    </linearGradient>
   </defs>
-  <rect x="1" y="1" width="578" height="210" rx="18" class="bg" stroke-width="1.3"/>
-  <rect x="26" y="24" width="38" height="38" rx="10" fill="#052e16" stroke="#22c55e" stroke-opacity="0.6"/>
-  <text x="45" y="49" text-anchor="middle" class="mono good" font-size="18" font-weight="700">=</text>
-  <text x="78" y="42" class="sans title" font-size="19" font-weight="700">Константы вместо логов</text>
-  <text x="78" y="61" class="sans sub" font-size="12.5">Propagate on Save + сверка с defaults.json</text>
+  <rect x="6" y="6" width="570" height="208" fill="#000" fill-opacity="0.6" class="px"/>
+  <rect width="570" height="208" fill="#c0c0c0" stroke="#fff" stroke-width="3" class="px"/>
+  <path d="M570,0 L570,208 L0,208" stroke="#404040" stroke-width="3" fill="none" class="px"/>
+  <rect x="5" y="5" width="560" height="28" fill="url(#cb1)" class="px"/>
+  <text x="14" y="24" class="mono" font-size="13" font-weight="700" fill="#ffff00">CONSTANTS.EXE — [default] vs logs</text>
+  <rect x="540" y="9" width="20" height="20" fill="#c0c0c0" stroke="#404040" stroke-width="1.5" class="px"/>
+  <text x="550" y="24" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#000">×</text>
 
-  <rect x="26" y="84" width="528" height="102" rx="12" class="box" stroke-width="1"/>
-  <text x="46" y="114" class="mono bad" font-size="13" text-decoration="line-through">- v6 FINAL.mp4 (26.12): LP 300 Гц</text>
-  <text x="46" y="142" class="mono good ok-glow" font-size="13" font-weight="600">+ [default] bgm_lowpass_hz = 360 [scope: voice]</text>
-  <text x="46" y="168" class="mono" fill="#7dd3fc" font-size="12">$ doctor  →  CONST_CONFLICT · MEM_LOG_NOISE · CONFIG_DRIFT</text>
+  <text x="18" y="58" class="ui" font-size="18" font-weight="700" fill="#000080">Константы вместо логов</text>
+  <text x="18" y="77" class="ui" font-size="12.5" fill="#202020">Propagate on Save + автосверка с defaults.json</text>
+
+  <rect x="16" y="90" width="538" height="100" fill="#001200" stroke="#404040" stroke-width="2.5" class="px"/>
+  <text x="30" y="118" class="mono" font-size="13" fill="#ff5555" text-decoration="line-through">- v6 FINAL.mp4 (26.12): LP 300 Гц</text>
+  <text x="30" y="146" class="mono ok" font-size="13" font-weight="700" fill="#00ff66">+ [default] bgm_lowpass_hz = 360 [scope: voice]</text>
+  <text x="30" y="174" class="mono" font-size="12" fill="#00ffff">C:\&gt; doctor: CONST_CONFLICT · MEM_LOG_NOISE · DRIFT</text>
 </svg>

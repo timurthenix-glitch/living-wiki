@@ -1,19 +1,23 @@
 <p align="center">
-  <img src="./assets/hero.svg" width="100%" alt="Living Wiki v2.3.0 — Durable Agent Memory in Plain Markdown" />
+  <img src="./assets/hero.svg" width="100%" alt="LIVING WIKI v2.3.0 — 90s Win98 / CRT Edition" />
 </p>
 
 <p align="center">
-  <a href="#установка-одной-фразой"><b>Установка</b></a> ·
-  <a href="#архитектура"><b>Архитектура</b></a> ·
-  <a href="#живое-демо"><b>Демо</b></a> ·
-  <a href="#возможности"><b>Возможности</b></a> ·
-  <a href="#команды-cli"><b>CLI</b></a> ·
-  <a href="#лицензия"><b>MIT</b></a>
+  <img src="./assets/badges90s.svg" width="100%" alt="88x31 Web 1.0 badges: v2.3.0, rules v2, NO DAEMON, 43/43, caveman 5.1, MIT" />
 </p>
 
 <p align="center">
-  <b>Один компактный Markdown-слой памяти, константы <code>[default]</code>, обучение на референсах и встроенный <code>caveman</code>.</b><br/>
-  <sub>Без Obsidian, без графа, без Bun/Node/SQLite-демона и API-ключей · работает в Claude Code, Codex, Cursor, Antigravity, Windsurf, Cline, Copilot, Kiro, Junie</sub>
+  <a href="#установка-одной-фразой"><b>[ УСТАНОВКА ]</b></a> ·
+  <a href="#архитектура"><b>[ АРХИТЕКТУРА ]</b></a> ·
+  <a href="#живое-демо"><b>[ MS-DOS ДЕМО ]</b></a> ·
+  <a href="#возможности"><b>[ ВОЗМОЖНОСТИ ]</b></a> ·
+  <a href="#команды-cli"><b>[ CLI ]</b></a> ·
+  <a href="#лицензия"><b>[ FREEWARE / MIT ]</b></a>
+</p>
+
+<p align="center">
+  <b>★ ДОБРО ПОЖАЛОВАТЬ В LIVING WIKI v2.3.0 ★</b><br/>
+  <sub>Одна дискета правды: Markdown-память, константы <code>[default]</code>, обучение <code>Study → Skill</code> и тихий <code>caveman</code>.<br/>Без Obsidian, без графа, без Node/Bun/SQLite-демона · работает в любом AI-агенте (даже на 800×600).</sub>
 </p>
 
 > **In English:** a zero-daemon agent memory plugin (`v2.3.0`, rules `v2`) built on plain Markdown and git — `[default]` constants with `Propagate on Save`, a `Study → IR → Skill` reference-learning pipeline, lifecycle-managed skills, progressive 3-step search, a built-in `caveman` skill with silent weekly upstream checks, and a stdlib Python CLI (`install.py`, `doctor`, `constants`, `search`, `slice`, `skill-index`, `check-upstream`).
@@ -71,10 +75,10 @@ rm -rf /tmp/lw
 
 ---
 
-## Живое демо
+## Живое демо (MS-DOS Prompt)
 
 <p align="center">
-  <img src="./assets/demo.webp" width="100%" alt="Living Wiki v2.3.0 terminal demo: install, constants, doctor, check-upstream" />
+  <img src="./assets/demo.webp" width="100%" alt="Windows 98 MS-DOS Prompt demo: install, constants, doctor, check-upstream" />
 </p>
 
 ---
