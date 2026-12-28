@@ -1,8 +1,8 @@
 {
   "name": "living-wiki",
-  "displayName": "Living Wiki (v2.2.1, rules v2 — turnkey install, study pipeline, caveman & doctor)",
-  "description": "Живая память агента: turnkey-установщик scripts/install.py, MEMORY.md + memory/ + PROJECT_RULES.md, скилы с жизненным циклом, протокол Study → IR → Skill, встроенный caveman с еженедельным тихим обновлением, CLI doctor/skill-index/search/slice/check-upstream и опциональный ALMF.",
-  "version": "2.2.1",
+  "displayName": "Living Wiki (v2.3.0, rules v2 — constants, Propagate on Save, caveman & doctor)",
+  "description": "Живая память агента: константы [default] вместо лога, Propagate on Save, CLI constants/doctor/search/slice/skill-index/check-upstream, turnkey install.py, Study → IR → Skill, встроенный caveman и опциональный ALMF.",
+  "version": "2.3.0",
   "author": {
     "name": "timurthenix-glitch"
   },

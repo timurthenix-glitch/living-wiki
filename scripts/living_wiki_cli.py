@@ -12,6 +12,7 @@ Usage:
     python scripts/living_wiki_cli.py skill-index [--dir PATH] [--all] [--json]
     python scripts/living_wiki_cli.py search QUERY [--dir PATH] [--type TYPE] [--compact] [--limit N] [--all] [--json]
     python scripts/living_wiki_cli.py slice FILE LINE [--context N] [--dir PATH] [--json]
+    python scripts/living_wiki_cli.py constants [--dir PATH] [--scope SCOPE] [--conflicts-only] [--export-json PATH] [--force] [--json]
     python scripts/living_wiki_cli.py check-upstream [--dir PATH] [--skill NAME] [--interval-days N] [--update] [--quiet] [--force] [--json]
     python scripts/living_wiki_cli.py lock {acquire|release|status} [--agent AGENT] [--ttl SECONDS] [--timeout SECONDS]
     python scripts/living_wiki_cli.py journal {append|consolidate|status} [--agent AGENT] [--section SECTION] [FACT]
@@ -447,6 +448,207 @@ def cmd_check_size(args):
     return exit_code
 
 
+def _parse_const_scalar(raw_value: str, quoted: bool):
+    if quoted:
+        return raw_value
+    low = raw_value.lower()
+    if low == "true":
+        return True
+    if low == "false":
+        return False
+    if re.fullmatch(r"-?\d+", raw_value):
+        try:
+            return int(raw_value)
+        except ValueError:
+            pass
+    if re.fullmatch(r"-?\d+\.\d+", raw_value):
+        try:
+            return float(raw_value)
+        except ValueError:
+            pass
+    return raw_value
+
+
+def _const_norm_key(val):
+    if isinstance(val, bool):
+        return ("bool", val)
+    if isinstance(val, (int, float)):
+        return ("num", float(val))
+    return ("str", str(val).strip())
+
+
+def _collect_default_constants(project_dir: Path):
+    """Collect all `- [default] key = value [scope: ...]` entries across Markdown layers."""
+    targets = []
+    for top in ("MEMORY.md", "PROJECT_RULES.md"):
+        p = project_dir / top
+        if p.is_file():
+            targets.append((top, p))
+    memory_dir = project_dir / "memory"
+    if memory_dir.is_dir():
+        for p in sorted(memory_dir.glob("*.md"), key=lambda x: x.name.lower()):
+            targets.append((f"memory/{p.name}", p))
+    for sk in _collect_skill_records(project_dir):
+        if sk["status"] == "active":
+            targets.append((sk["rel_path"], sk["path"]))
+
+    default_re = re.compile(r"^\s*-\s+\[default\]\s*(.*)$", re.I)
+    scope_re = re.compile(r"\[scope:\s*([^\]]+?)\s*\]", re.I)
+    prov_re = re.compile(r"\s*\((?:ист|было):[^)]*\)\s*", re.I)
+    placeholder_re = re.compile(r"^(?:<[^>]*>|\?+|tbd|todo|позже|n/a)$", re.I)
+
+    entries = []
+    invalid = []
+    for rel, path in targets:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace").replace("\r", "")
+        except Exception:
+            continue
+        in_fence = False
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if re.match(r"^\s*```", line):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            m = default_re.match(line)
+            if not m:
+                continue
+            payload = m.group(1).strip()
+            if "=" not in payload:
+                invalid.append({"path": rel, "line": lineno, "raw": payload, "reason": "missing '='"})
+                continue
+            raw_key, raw_rest = payload.split("=", 1)
+            key = raw_key.strip().strip("`")
+            if not key or re.search(r"\s", key) or "<" in key or ">" in key:
+                invalid.append({"path": rel, "line": lineno, "raw": payload, "reason": f"invalid key '{key}'"})
+                continue
+            scope = "global"
+            sm = scope_re.search(raw_rest)
+            if sm:
+                scope = sm.group(1).strip().lower() or "global"
+                raw_rest = scope_re.sub(" ", raw_rest)
+            raw_rest = prov_re.sub(" ", raw_rest).strip()
+            quoted = False
+            val_str = raw_rest
+            if len(val_str) >= 2 and val_str[0] == val_str[-1] and val_str[0] in ('"', "'"):
+                quoted = True
+                val_str = val_str[1:-1]
+            elif len(val_str) >= 2 and val_str[0] == "`" and val_str[-1] == "`":
+                val_str = val_str[1:-1].strip()
+            else:
+                val_str = val_str.strip()
+            if not val_str or placeholder_re.match(val_str):
+                invalid.append({"path": rel, "line": lineno, "raw": payload, "reason": "empty or placeholder value"})
+                continue
+            typed = _parse_const_scalar(val_str, quoted)
+            entries.append({
+                "key": key.lower(),
+                "display_key": key,
+                "scope": scope,
+                "value": typed,
+                "raw_value": val_str,
+                "norm": _const_norm_key(typed),
+                "path": rel,
+                "line": lineno,
+            })
+
+    grouped = {}
+    for e in entries:
+        grouped.setdefault((e["key"], e["scope"]), []).append(e)
+
+    conflicts = []
+    for (k, sc), items in sorted(grouped.items()):
+        distinct = {it["norm"] for it in items}
+        if len(distinct) > 1:
+            conflicts.append({"key": k, "scope": sc, "entries": items})
+
+    return entries, invalid, conflicts
+
+
+def cmd_constants(args):
+    """List active `[default] key = value [scope: ...]` constants and optionally export JSON."""
+    project_dir = Path(getattr(args, "dir", None) or Path.cwd()).resolve()
+    scope_filter = (getattr(args, "scope", None) or "").strip().lower()
+    conflicts_only = bool(getattr(args, "conflicts_only", False))
+    export_path_arg = getattr(args, "export_json", None)
+    force = bool(getattr(args, "force", False))
+    as_json = bool(getattr(args, "json", False))
+
+    if not project_dir.is_dir():
+        print(f"::error::Directory does not exist: {project_dir}", file=sys.stderr)
+        return 1
+
+    entries, invalid, conflicts = _collect_default_constants(project_dir)
+    if scope_filter:
+        entries = [e for e in entries if e["scope"] == scope_filter]
+        conflicts = [c for c in conflicts if c["scope"] == scope_filter]
+
+    conflict_keys = {(c["key"], c["scope"]) for c in conflicts}
+    if conflicts_only:
+        entries = [e for e in entries if (e["key"], e["scope"]) in conflict_keys]
+
+    if export_path_arg:
+        if conflicts and not force:
+            print(
+                f"::error::Refusing to export JSON: {len(conflicts)} conflict(s) found. Resolve conflicts or pass --force.",
+                file=sys.stderr,
+            )
+            return 1
+        out_path = Path(export_path_arg)
+        if not out_path.is_absolute():
+            out_path = (project_dir / out_path).resolve()
+        scopes_present = sorted({e["scope"] for e in entries})
+        if scope_filter or scopes_present == ["global"] or not scopes_present:
+            payload = {e["key"]: e["value"] for e in entries}
+        else:
+            payload = {}
+            for e in entries:
+                payload.setdefault(e["scope"], {})[e["key"]] = e["value"]
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_out = out_path.with_suffix(out_path.suffix + ".tmp")
+        tmp_out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        tmp_out.replace(out_path)
+        print(f"OK: exported {len(entries)} constant(s) -> {out_path}")
+        return 0
+
+    if as_json:
+        print(json.dumps({
+            "dir": str(project_dir),
+            "entries": [{k: v for k, v in e.items() if k != "norm"} for e in entries],
+            "invalid": invalid,
+            "conflicts": [
+                {
+                    "key": c["key"],
+                    "scope": c["scope"],
+                    "entries": [{k: v for k, v in it.items() if k != "norm"} for it in c["entries"]],
+                }
+                for c in conflicts
+            ],
+        }, ensure_ascii=False, indent=2))
+        return 1 if conflicts else 0
+
+    if not entries and not invalid:
+        print("No [default] constants found.")
+        return 0
+
+    by_scope = {}
+    for e in entries:
+        by_scope.setdefault(e["scope"], []).append(e)
+
+    for sc in sorted(by_scope):
+        print(f"[{sc}]")
+        for e in by_scope[sc]:
+            flag = " [CONFLICT]" if (e["key"], e["scope"]) in conflict_keys else ""
+            print(f"  - {e['key']} = {e['raw_value']} ({e['path']}:{e['line']}){flag}")
+    for inv in invalid:
+        print(f"  [INVALID] {inv['path']}:{inv['line']}: {inv['reason']} ({inv['raw']})")
+    if conflicts:
+        print(f"Conflicts: {len(conflicts)}")
+        return 1
+    return 0
+
+
 def cmd_doctor(args):
     """Audit a Living Wiki project directory for structural, size, link, rules, and skill issues."""
     project_dir = Path(getattr(args, "dir", None) or Path.cwd()).resolve()
@@ -563,6 +765,29 @@ def cmd_doctor(args):
                 sample = ", ".join(f"L{ln}({sz})" for ln, sz in long_lines[:5])
                 add("warning", "FACT_TOO_LONG", "MEMORY.md", f"{len(long_lines)} bullet line(s) > {FACT_WARN_CHARS} chars: {sample}.")
 
+            log_noise_prefix_re = re.compile(
+                r"^-\s+(?:\*\*)?(?:Итог|Сделано|Выполнено|Готово|Релиз|Выпуск|Отчёт|Отчет)(?:\b|[:\s])",
+                re.I,
+            )
+            final_artifact_re = re.compile(r"(?:_FINAL\.mp4|\bFINAL\.mp4|\b_FINAL\b)")
+            noise_lines = []
+            for idx, line in enumerate(mem_clean.splitlines(), 1):
+                s = line.strip()
+                if not s.startswith("- "):
+                    continue
+                if "[default]" in s.lower() or "— memory/" in s or s.startswith("- ⚠"):
+                    continue
+                if log_noise_prefix_re.match(s) or final_artifact_re.search(s):
+                    noise_lines.append(idx)
+            if noise_lines:
+                sample = ", ".join(f"L{ln}" for ln in noise_lines[:5])
+                add(
+                    "warning",
+                    "MEM_LOG_NOISE",
+                    "MEMORY.md",
+                    f"{len(noise_lines)} session/release log line(s) in hot MEMORY.md ({sample}); extract [default] constants or move logs to memory/<release>.md.",
+                )
+
             mem_stripped = _strip_code_spans_and_blocks(mem_clean)
             checked_refs = set()
             for m in pointer_re.finditer(mem_stripped):
@@ -660,6 +885,37 @@ def cmd_doctor(args):
 
     if active_count > SKILL_INDEX_HINT_COUNT:
         add("info", "SKILL_INDEX_HINT", "skills/", f"{active_count} active skills found (> {SKILL_INDEX_HINT_COUNT}); use 'living_wiki_cli.py skill-index' for a compact view.")
+
+    # 6. [default] constants, conflicts, and defaults.json drift checks
+    const_entries, const_invalid, const_conflicts = _collect_default_constants(project_dir)
+    for inv in const_invalid:
+        add("warning", "CONST_INVALID", f"{inv['path']}:{inv['line']}", f"Invalid [default] entry ({inv['reason']}): {inv['raw']}")
+    for conf in const_conflicts:
+        locs = ", ".join(f"{it['path']}:{it['line']}={it['raw_value']}" for it in conf["entries"])
+        add("warning", "CONST_CONFLICT", conf["scope"], f"Conflicting [default] '{conf['key']}' in scope '{conf['scope']}': {locs}")
+
+    defaults_json = project_dir / "scripts" / "presets" / "defaults.json"
+    if defaults_json.is_file():
+        try:
+            d_data = json.loads(defaults_json.read_text(encoding="utf-8"))
+            if isinstance(d_data, dict):
+                global_map = d_data.get("global") if isinstance(d_data.get("global"), dict) else d_data
+                for ce in const_entries:
+                    if ce["scope"] == "global":
+                        cfg_map = global_map
+                    elif isinstance(d_data.get(ce["scope"]), dict):
+                        cfg_map = d_data[ce["scope"]]
+                    else:
+                        continue
+                    if ce["key"] in cfg_map and _const_norm_key(cfg_map[ce["key"]]) != ce["norm"]:
+                        add(
+                            "warning",
+                            "CONFIG_DRIFT",
+                            f"{ce['path']}:{ce['line']}",
+                            f"'{ce['key']}' [{ce['scope']}] is '{ce['raw_value']}' in Markdown vs '{cfg_map[ce['key']]}' in scripts/presets/defaults.json.",
+                        )
+        except Exception as err:
+            add("warning", "CONFIG_INVALID", "scripts/presets/defaults.json", f"Invalid JSON: {err}")
 
     errors = sum(1 for f in findings if f["level"] == "error")
     warnings = sum(1 for f in findings if f["level"] == "warning")
@@ -1682,6 +1938,15 @@ def main():
     p_slc.add_argument("--dir", help="Target project directory (default: current directory)")
     p_slc.add_argument("--json", action="store_true", help="Emit JSON slice")
 
+    # constants
+    p_con = subparsers.add_parser("constants", help="List active [default] key = value constants and detect conflicts")
+    p_con.add_argument("--dir", help="Target project directory (default: current directory)")
+    p_con.add_argument("--scope", help="Filter by scope (e.g. global, cs2, dota2)")
+    p_con.add_argument("--conflicts-only", action="store_true", help="Show only conflicting entries")
+    p_con.add_argument("--export-json", help="Export resolved constants to a JSON config file")
+    p_con.add_argument("--force", action="store_true", help="Allow export even when conflicts exist")
+    p_con.add_argument("--json", action="store_true", help="Emit JSON output")
+
     # check-upstream
     p_up = subparsers.add_parser("check-upstream", help="Weekly offline-safe upstream check/update for vendored skills (e.g. caveman)")
     p_up.add_argument("--dir", help="Target project directory (default: cwd with skills/ or repo root)")
@@ -1754,6 +2019,7 @@ def main():
         "skill-index": cmd_skill_index,
         "search": cmd_search,
         "slice": cmd_slice,
+        "constants": cmd_constants,
         "check-upstream": cmd_check_upstream,
         "lock": cmd_lock,
         "journal": cmd_journal,

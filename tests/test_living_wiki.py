@@ -1139,5 +1139,112 @@ class TestCavemanAndProgressiveSearch(unittest.TestCase):
             self.assertIn("Custom", (target / "AGENTS.md").read_text(encoding="utf-8"))
 
 
+class TestConstantsAndPropagate(unittest.TestCase):
+    """Verifies v2.3.0 [default] constants extraction, conflict detection, log-noise lint, defaults.json drift, and export."""
+
+    def _make_args(self, **kw):
+        defaults = dict(dir=None, scope=None, conflicts_only=False, export_json=None, force=False, json=True)
+        defaults.update(kw)
+        return type("Args", (), defaults)()
+
+    def test_collect_constants_scopes_and_ignore_fences(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "MEMORY.md").write_text(
+                "# Память\n\n## Решения\n"
+                "- [default] bgm_lowpass_hz = 360 (ист: audio.md, 2026-12-28)\n"
+                "- [default] bgm_enabled = true\n"
+                "- [default] bgm_lowpass_hz = 300 [scope: cs2]\n"
+                "```markdown\n- [default] fake_in_fence = 999\n```\n",
+                encoding="utf-8",
+            )
+            entries, invalid, conflicts = cli._collect_default_constants(p)
+            self.assertEqual(invalid, [])
+            self.assertEqual(conflicts, [])  # global vs cs2 do NOT conflict
+            keys_scopes = {(e["key"], e["scope"]): e["value"] for e in entries}
+            self.assertEqual(keys_scopes[("bgm_lowpass_hz", "global")], 360)
+            self.assertEqual(keys_scopes[("bgm_lowpass_hz", "cs2")], 300)
+            self.assertIs(keys_scopes[("bgm_enabled", "global")], True)
+            self.assertNotIn(("fake_in_fence", "global"), keys_scopes)
+
+    def test_doctor_catches_conflict_invalid_log_noise_and_config_drift(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "AGENTS.md").write_text((ROOT / "AGENTS.md").read_text(encoding="utf-8"), encoding="utf-8")
+            (p / "MEMORY.md").write_text(
+                "# Память\n\n## О пользователе\n- Пишет кратко.\n"
+                "## Проект и стек\n- Python 3.12\n"
+                "## Решения\n"
+                "- [default] bgm_lowpass_hz = 360\n"
+                "- [default] broken_no_eq\n"
+                "- [default] pending_val = TBD\n"
+                "- **Итог 24–25.12:** релиз собран.\n"
+                "- **CS2 v6 (26.12):** `Video_FINAL.mp4`\n"
+                "- Обычный указатель — memory/audio.md\n"
+                "## Грабли\n- Нет.\n## Открытые вопросы\n- Нет.\n",
+                encoding="utf-8",
+            )
+            (p / "memory").mkdir()
+            (p / "memory" / "audio.md").write_text(
+                "# Аудио\n- [default] bgm_lowpass_hz = 300\n",
+                encoding="utf-8",
+            )
+            cfg_dir = p / "scripts" / "presets"
+            cfg_dir.mkdir(parents=True)
+            (cfg_dir / "defaults.json").write_text(
+                json.dumps({"bgm_lowpass_hz": 420}),
+                encoding="utf-8",
+            )
+
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                code = cli.cmd_doctor(type("A", (), {"dir": str(p), "profile": "compact", "strict": True, "json": True})())
+            self.assertEqual(code, 1)
+            data = json.loads(buf.getvalue())
+            codes = {f["code"] for f in data["findings"]}
+            self.assertIn("CONST_CONFLICT", codes)
+            self.assertIn("CONST_INVALID", codes)
+            self.assertIn("MEM_LOG_NOISE", codes)
+            self.assertIn("CONFIG_DRIFT", codes)
+
+            # Confirm pointer line did not count toward MEM_LOG_NOISE (only 2 lines: Итог + FINAL.mp4)
+            noise_msg = next(f["message"] for f in data["findings"] if f["code"] == "MEM_LOG_NOISE")
+            self.assertIn("2 session/release log line(s)", noise_msg)
+
+    def test_constants_cli_export_blocks_conflicts_and_writes_scoped_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            (p / "MEMORY.md").write_text(
+                "# Память\n\n## Решения\n"
+                "- [default] lufs = -16\n"
+                "- [default] lufs = -14 [scope: shorts]\n",
+                encoding="utf-8",
+            )
+            out_json = p / "scripts" / "presets" / "defaults.json"
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                rc = cli.cmd_constants(self._make_args(dir=str(p), export_json=str(out_json)))
+            self.assertEqual(rc, 0)
+            exported = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(exported, {"global": {"lufs": -16}, "shorts": {"lufs": -14}})
+
+            # Introduce conflict -> export must refuse with exit code 1
+            (p / "PROJECT_RULES.md").write_text("- [default] lufs = -12\n", encoding="utf-8")
+            err_buf = io.StringIO()
+            with patch("sys.stderr", err_buf):
+                rc_fail = cli.cmd_constants(self._make_args(dir=str(p), export_json=str(p / "bad.json")))
+            self.assertEqual(rc_fail, 1)
+            self.assertFalse((p / "bad.json").exists())
+
+            # --conflicts-only lists only conflicting key
+            buf_c = io.StringIO()
+            with patch("sys.stdout", buf_c):
+                rc_c = cli.cmd_constants(self._make_args(dir=str(p), conflicts_only=True))
+            self.assertEqual(rc_c, 1)
+            c_data = json.loads(buf_c.getvalue())
+            self.assertEqual(len(c_data["conflicts"]), 1)
+            self.assertEqual(c_data["conflicts"][0]["key"], "lufs")
+
+
 if __name__ == "__main__":
     unittest.main()

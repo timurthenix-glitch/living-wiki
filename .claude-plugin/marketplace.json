@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "living-wiki",
-      "displayName": "Living Wiki (v2.2.1, rules v2 — turnkey install, study pipeline, caveman & doctor)",
+      "displayName": "Living Wiki (v2.3.0, rules v2 — constants, Propagate on Save, caveman & doctor)",
       "description": "Живая память агента в единой схеме v2: MEMORY.md (6k/15k/50k), холодный слой memory/, PROJECT_RULES.md, скилы с kind/status/superseded_by, Study → IR → Skill, встроенный caveman с тихой еженедельной проверкой обновлений, CLI doctor/skill-index/search/slice/check-upstream и опциональный ALMF.",
       "source": "."
     },

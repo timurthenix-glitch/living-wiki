@@ -1,7 +1,7 @@
 ---
 name: living-wiki
 description: Use when the user asks to set up, audit, or maintain an agent memory — persistent project memory plus reusable skill files in plain markdown (MEMORY.md with short declarative facts, memory/<topic>.md cold layer, PROJECT_RULES.md for domain rules, skills/<name>/SKILL.md for repeatable procedures and reference-study pipelines). Use for a personal wiki, second brain, living memory, self-improving agent memory, learning from a reference corpus, or "remember this across sessions". Does NOT produce documentation for a codebase or a team wiki.
-rules_hash: eca4274e18e76756b2924436c6536ca0285cccfaa3ea6926fca729523c474e76
+rules_hash: d59c1d82c9f91bb6bb9dce5f6b8902f516a398be027b35deec9e19fa6896af63
 updated: 2026-12-27
 status: active
 kind: procedure
@@ -27,7 +27,9 @@ kind: procedure
 
 ### 2. Запись фактов, провенанс, scope и профили
 - Одна строка — один декларативный факт (`<= 200` символов), дата в скобках только для стареющих фактов `(2026-12)`, догадка — `[вывод]`.
-- Для нескольких веток/форматов/стилей внутри одного проекта добавляй `[scope: <ветка>]`.
+- **Константы вместо лога (`[default]`):** на «запиши в память / запомни» НЕ сохраняй отчёт о том, что делал в этом чате («в ролике X сделали Y», `FINAL.mp4`). Выводи действующие параметры строкой `- [default] <key> = <value> [scope: <область>] (ист: …, YYYY-MM-DD)` (без `[scope]` = `global`). Отчёт конкретного выпуска — только в `memory/<релиз>.md`.
+- **Propagate on Save:** меняя параметр, прогони `python scripts/living_wiki_cli.py search "<key или термин>"`, обнови или разведи через `[scope: ...]` все конфликтующие строки в `MEMORY.md`, `PROJECT_RULES.md`, `memory/`, активных `skills/` и `scripts/presets/defaults.json`, указав `(было: …)`.
+- **Быстрый снимок дефолтов:** в начале профильной задачи вызывай `python scripts/living_wiki_cli.py constants [--scope ...]`; для скриптов экспортируй `constants --export-json scripts/presets/defaults.json`.
 - Провенанс: факты из документов/аудитов помечай `(ист: …, YYYY-MM-DD)`. Пересказ не перебивает `(ист: …)`: расхождение идёт строкой `- ⚠ ... — уточнить` в «Открытые вопросы».
 - Профили объёма (Unicode-символы без `\r`): `compact` `6000` (`5400`), `standard` `15000` (`13500`), `expanded` `50000` (`45000`). Проверка: `python scripts/living_wiki_cli.py check-size`.
 - Переполнение: (1) кластер `>= 3` фактов → `memory/<тема>.md` (плоские имена, до ~15 КБ, атомарно сначала файл темы, потом указатель); (2) указатели `- Тема — memory/<тема>.md` иммунны к удалению; (3) слияние дублей/чистка устаревшего; (4) инвертированный приоритет («Проект и стек», «Решения» уезжают первыми; «Грабли» и «Открытые вопросы» остаются горячими; «О пользователе» только сливается); (5) сжатие формулировок.
@@ -64,6 +66,7 @@ kind: procedure
 - **Дописывание проектных правил в `AGENTS.md`** → ломает `rules_hash` и обрезает файл на лимитах ~24 КБ; фикс: переносить в `PROJECT_RULES.md`. *Blast radius:* проверить указатели IDE и `doctor`.
 - **Замена факта с `(ист: …)` пересказом или смешение разных форматов** → тихая потеря проверенного знания; фикс: `[scope: ...]` и строка `⚠` в «Открытые вопросы».
 - **Опоры только на текст/транскрипт при медиа- или UI-задачах** → пропускаются дефекты, невидимые в тексте; фикс: сенсорный шаг в `## Проверка`.
+- **Запись отчёта вместо констант** → в новом чате теряются параметры (`lowpass`, `LUFS`, флаги); фикс: `[default] key = value [scope: ...]`, Propagate on Save и `constants --export-json`.
 - **Windows и кириллица в путях** → относительный `check-size` или `cv2.imread` ломаются/меряют не тот файл; фикс: UTF-8, LF, `resolve_memory_path` от `cwd`, `PIL`/`pathlib`.
 - **Незамеченное разрастание `MEMORY.md` / `memory/` / `skills/`** → файлы-сироты, `>15 КБ`, конфликтующие скилы; фикс: запускать `doctor` и `skill-index`.
 

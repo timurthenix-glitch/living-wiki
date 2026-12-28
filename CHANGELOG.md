@@ -2,6 +2,13 @@
 
 `bootstrap_version` в `AGENTS.md` и `skills/living-wiki/SKILL.md` — версия схемы vault, оба файла обновляются синхронно и **точно** совпадают (это два формата одной и той же цифры: YAML frontmatter в skill-файле vs заголовок в AGENTS.md). `version` в `.claude-plugin/plugin.json` — версия самого пакета плагина, отдельный semver: он обязан быть **не меньше** `bootstrap_version`, но может уйти вперёд неё ради чисто упаковочных релизов (хуки, лицензия, примеры, CI), которые не меняют схему vault — см. раздел «Версионирование» в README.md. `scripts/check-version-sync.sh` (в CI) проверяет оба правила.
 
+## Package v2.3.0 (rules v2) — 2026-12-28
+
+- **Константы вместо лога (`[default] key = value [scope: ...]`) и Propagate on Save:** в `AGENTS.md`, `skills/living-wiki/SKILL.md`, `templates/rule-pointer.md` и 8 указателях закреплён отказ от записи сессионных отчётов в `MEMORY.md` и обязательное сквозное обновление параметров во всех слоях (+ зеркалирование в `scripts/presets/defaults.json`).
+- **Новая команда `constants` (`scripts/living_wiki_cli.py`):** сводка активных `[default]` констант по областям (`--scope`), подсветка конфликтов (`--conflicts-only`) и атомарный экспорт в JSON (`--export-json`, блокируется при конфликтах без `--force`).
+- **Новые проверки `doctor`:** `CONST_CONFLICT`, `CONST_INVALID`, `MEM_LOG_NOISE`, `CONFIG_DRIFT` (сверка с `scripts/presets/defaults.json`) и `CONFIG_INVALID`.
+- **Синхронизация:** `plugin.json`/`marketplace.json`/`README.md` → `2.3.0`, `rules_hash` пересчитан и синхронизирован, `AGENTS.md` сохранён `< 16 КБ`.
+
 ## Package v2.2.1 (rules v2) — 2026-12-27
 
 - **Установка одной фразой (`scripts/install.py` + блок «Для AI-агента» в `README.md`):** одна команда ставит `AGENTS.md`, чистый `MEMORY.md` из `templates/MEMORY.md`, `scripts/living_wiki_cli.py`, `templates/`, `skills/living-wiki/`, `skills/caveman/` и автоопределяемые указатели IDE (без перезаписи существующих `MEMORY.md` и `AGENTS.md`), после чего запускает `doctor`.

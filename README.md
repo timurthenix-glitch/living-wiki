@@ -59,6 +59,7 @@ python scripts/living_wiki_cli.py check-size [FILE] [--profile compact|standard|
 python scripts/living_wiki_cli.py skill-index [--dir PATH] [--all] [--json]
 python scripts/living_wiki_cli.py search "<запрос>" [--dir PATH] [--type all|memory|rules|topic|pitfall|decision|skill] [--compact] [--limit 10]
 python scripts/living_wiki_cli.py slice <файл> <строка> [--context 5] [--dir PATH] [--json]
+python scripts/living_wiki_cli.py constants [--dir PATH] [--scope SCOPE] [--conflicts-only] [--export-json PATH] [--json]
 python scripts/living_wiki_cli.py check-upstream [--dir PATH] [--skill caveman] [--interval-days 7] [--update] [--quiet] [--force] [--json]
 python scripts/living_wiki_cli.py hash --check
 python scripts/living_wiki_cli.py check-pointers
@@ -70,7 +71,7 @@ python scripts/living_wiki_cli.py check-json
 
 ## Версия
 
-Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.2.1** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы). Встроен скил `skills/caveman/` (`JuliusBrussee/caveman`, Apache-2.0, `upstream.json`).
+Единая схема правил — **v2** (`bootstrap_version: v2` в `AGENTS.md`, `skill v2` в `skills/living-wiki/SKILL.md`). Актуальный пакет плагина — **v2.3.0** (`.claude-plugin/plugin.json` и `marketplace.json` синхронизированы). Встроен скил `skills/caveman/` (`JuliusBrussee/caveman`, Apache-2.0, `upstream.json`).
 
 Свежесть развёрнутой копии правил определяется `rules_hash` во frontmatter `AGENTS.md` (sha256 по `AGENTS.md` без строки `rules_hash`, CRLF→LF; совпадающий `rules_hash` дублируется в `skills/living-wiki/SKILL.md` и проверяется `check-version` / `doctor`). Автоматическая перезапись `AGENTS.md` запрещена; `MEMORY.md`, `memory/`, `PROJECT_RULES.md` и `skills/` при обновлении правил не трогаются.
 
