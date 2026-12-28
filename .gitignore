@@ -11,6 +11,8 @@ examples/demo-vault/attachments/*
 *.svg
 *.bmp
 *.avif
+!assets/*.svg
+!assets/*.webp
 
 # OS & editor artifacts
 .DS_Store
